@@ -90,6 +90,9 @@ expect: a refund needs approval
   then requires both on the same line, which only a failing test prints.
 - `--test-reporter=tap` fixes the format. Without it, Node picks a reporter
   for you, and the marker it prints can differ.
+- When the command names its test files, `check` reads the expected titles
+  from them without running Node. It skips dynamic titles, and commands
+  whose test files it cannot tell.
 
 ## Gradle, and JUnit XML reports
 
@@ -100,6 +103,12 @@ expect: RefundTest > needsApproval
 
 - Gradle prints a line for each failing test, `<class> > <test> FAILED`, and
   nothing for tests that pass, so the class and test name are enough.
+- `check` looks for an `@Test` method in the named class, in the Java and
+  Kotlin files under `src/test`, including in subprojects. It reads
+  `needsApproval` and `needsApproval()` alike, and recognises Kotlin names
+  in backquotes. It skips names it cannot tell from the source, such as
+  inherited tests and custom display names, and a class it finds in none of
+  those files, such as an instrumented or a Groovy test.
 - seeitfail reads the failing tests from the JUnit XML reports that Gradle
   writes below `build/test-results`. Only reports written during the run
   count.
@@ -165,6 +174,10 @@ expect: rspec ./spec/refund_spec.rb:4 # refund needs approval
   for each failing example.
 - A spec file that fails to load (`An error occurred while loading`) is
   reported as a compile error, not a failing example.
+- `check` reads a spec file made only of `describe`, `context` and `it`
+  blocks with quoted names, and makes sure the expected example still exists
+  and starts on that line. It skips any other file, such as one with `let`,
+  `subject` or `before`.
 
 ## Maven
 
@@ -173,6 +186,10 @@ cmd: ./mvnw test -Dtest=RefundTest
 expect: needsApproval
 ```
 
+- `check` looks for the `@Test` method as it does for Gradle. With
+  `-Dtest=RefundTest` it looks only in `RefundTest`; without a selector it
+  looks in all test classes, unless there are Groovy or Scala tests too. It
+  skips patterns and lists of classes.
 - seeitfail reads the failing tests from the JUnit XML reports that Surefire
   writes below `target/surefire-reports`, as it does for Gradle, so no `junit`
   pattern is needed. Only reports written during the run count.
@@ -202,6 +219,21 @@ expect: Test Case 'RefundTests.testNeedsApproval' failed (0.001 seconds).
 - Swift Testing reports a failing test with `✘ Test <name> failed after <duration>.`
 - When the package cannot be compiled, SwiftPM reports
   `error: emit-module command failed with exit code 1`.
+
+## PHPUnit
+
+```text
+cmd: vendor/bin/phpunit tests/RefundTest.php
+expect: Tests\RefundTest::testNeedsApproval
+```
+
+- PHPUnit prints `<number>) <class>::<method>` for each failing test
+  under `There was 1 failure:` or `There were N failures:`.
+- seeitfail recognises both `phpunit` and `vendor/bin/phpunit` commands.
+- A syntax error (`ParseError:`) or a fatal error (`Fatal error:`) is
+  reported as a compile error, not a failing test.
+- PHPUnit can also write JUnit XML reports with `--log-junit report.xml`.
+  Set `junit: report.xml` to read the failing tests from that report.
 
 ## Anything else
 

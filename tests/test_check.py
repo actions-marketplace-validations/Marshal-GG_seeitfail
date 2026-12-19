@@ -199,6 +199,100 @@ def test_check_finds_a_go_mutation_that_runs_no_test(tmp_path):
         assert cli.main(["check", str(path), "--root", str(root)]) == status, pattern
 
 
+def _junit_project(root: pathlib.Path) -> pathlib.Path:
+    java = root / "shop/src/test/java/payments/RefundTest.java"
+    java.parent.mkdir(parents=True)
+    java.write_text(
+        "package payments;\n"
+        "public class RefundTest {\n"
+        "    char quote = '\"';\n"
+        '    @Test\n    public void needsApproval() { String message = "approved"; }\n'
+        "    // @Test void removed() {}\n"
+        "    void helper() {}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    kotlin = root / "shop/other/src/test/kotlin/MoreTests.kt"
+    kotlin.parent.mkdir(parents=True)
+    kotlin.write_text(
+        "class PaymentTest {\n    @Test fun removed() {}\n    @Test fun `needs approval`() {}\n}\n",
+        encoding="utf-8",
+    )
+    return java
+
+
+def test_check_finds_a_gradle_test_missing_from_its_class(tmp_path):
+    root = guarded(tmp_path)
+    _junit_project(root)
+    gradle = mutation(
+        cmd=("./gradlew", "test", "--tests", "RefundTest"),
+        cwd="shop",
+        expect=("RefundTest > needsApproval()", "RefundTest > removed", "RefundTest > helper"),
+    )
+    assert check.problems(gradle, root) == [
+        'no test is named "removed" in RefundTest',
+        'no test is named "helper" in RefundTest',
+    ]
+    spec = write_spec(root / "spec.json", gradle)
+    assert cli.main(["check", str(spec), "--root", str(root)]) == 1
+
+
+def test_maven_checks_the_selected_class_or_all_test_classes(tmp_path):
+    _junit_project(tmp_path)
+    expected = ("needsApproval", "removed", "wasDeleted()")
+    selected = mutation(cmd="cd shop && ./mvnw test -Dtest=RefundTest", expect=expected)
+    assert runners.junit_stale_names(selected, tmp_path) == [
+        'no test is named "removed" in RefundTest',
+        'no test is named "wasDeleted" in RefundTest',
+    ]
+    all_tests = mutation(cmd="mvn test", expect=expected)
+    assert runners.junit_stale_names(all_tests, tmp_path) == ['no test is named "wasDeleted"']
+
+
+def test_junit_reads_kotlin_names_and_skips_ambiguous_cases(tmp_path):
+    java = _junit_project(tmp_path)
+    for cmd, expected in (
+        ("gradle test", ("PaymentTest > needs approval()", "RefundTest > nested > test")),
+        ("mvn test -Dtest=PaymentTest", ("needs approval()", "expected: 3, actual: 2")),
+        ("mvn test", ("some assertion failed",)),
+        ("mvn test -Dtest=Refund*", ("unknown",)),
+        ("pytest", ("unknown",)),
+    ):
+        assert runners.junit_stale_names(mutation(cmd=cmd, expect=expected), tmp_path) == []
+    gone = mutation(cmd="gradle test", expect=("PaymentTest > paid in full()",))
+    assert runners.junit_stale_names(gone, tmp_path) == [
+        'no test is named "paid in full" in PaymentTest'
+    ]
+    unknown = mutation(cmd="mvn test -Dtest=RefundTest", expect=("unknown",))
+    for source in (
+        "class RefundTest extends BaseTest {}",
+        'class RefundTest { @DisplayName("unknown") @Test void a() {} }',
+        "class RefundTest { @ParameterizedTest void unknown(int i) {} }",
+    ):
+        java.write_text(source, encoding="utf-8")
+        assert runners.junit_stale_names(unknown, tmp_path) == []
+
+
+def test_junit_reads_kotlin_beside_java_and_skips_what_it_cannot_see(tmp_path):
+    # Android keeps Kotlin tests under src/test/java.  A class found in no Java or Kotlin test may
+    # be an instrumented, Groovy or Scala one, so it is skipped rather than reported.
+    _junit_project(tmp_path)
+    android = tmp_path / "shop/src/test/java/payments/AndroidTest.kt"
+    android.write_text("class AndroidTest {\n    @Test fun works() {}\n}\n", encoding="utf-8")
+    gradle = mutation(
+        cmd="gradle test",
+        cwd="shop",
+        expect=("AndroidTest > works", "AndroidTest > gone", "RefundSpec > anything"),
+    )
+    assert runners.junit_stale_names(gradle, tmp_path) == ['no test is named "gone" in AndroidTest']
+    bare = mutation(cmd="mvn test", expect=("wasDeleted()",))
+    assert runners.junit_stale_names(bare, tmp_path) == ['no test is named "wasDeleted"']
+    spock = tmp_path / "shop/src/test/groovy/RefundSpec.groovy"
+    spock.parent.mkdir(parents=True)
+    spock.write_text("class RefundSpec {}\n", encoding="utf-8")
+    assert runners.junit_stale_names(bare, tmp_path) == []
+
+
 def _cargo(*expect: str):
     return mutation(
         "cargo",
@@ -446,3 +540,99 @@ def test_js_names_are_reread_after_an_edit(tmp_path):
     assert check.problems(sample, root) == ['no test is named "first"']
     test.write_text("// All the tests were deleted.\n", encoding="utf-8")
     assert check.problems(sample, root) == ['no test is named "first"']
+
+
+def test_check_finds_a_renamed_rspec_example(tmp_path):
+    guarded(tmp_path)
+    spec = tmp_path / "refund_spec.rb"
+    spec.write_text(
+        "RSpec.describe 'refund' do\n"
+        '  context "pending" do\n'
+        "    it 'needs approval' do\n"
+        "      expect(true).to eq(true)\n"
+        "    end\n"
+        "  end\n"
+        "  specify 'outside' do\n"
+        "  end\n"
+        "end\n",
+        encoding="utf-8",
+    )
+
+    def problems(line, title):
+        return check.problems(
+            mutation(
+                cmd=("bundle", "exec", "rspec", spec.name),
+                expect=(f"rspec ./{spec.name}:{line} # {title}",),
+            ),
+            tmp_path,
+        )
+
+    assert not problems(3, "refund pending needs approval")
+    assert not problems(7, "refund outside")
+    assert problems(3, "refund pending renamed") == [
+        'no example is named "refund pending renamed" in refund_spec.rb'
+    ]
+    assert problems(4, "refund pending needs approval") == [
+        '"refund pending needs approval" now starts on line 3 of refund_spec.rb'
+    ]
+    spec.write_text('example "case #{id}" do\nend\n', encoding="utf-8")
+    assert not problems(1, "case 1")
+
+
+def test_check_finds_a_node_test_name_that_is_gone(tmp_path, monkeypatch):
+    root = guarded(tmp_path)
+
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("check must not execute Node")
+
+    monkeypatch.setattr("subprocess.Popen", must_not_run)
+    (root / "refund tests.mjs").write_text(
+        """import { describe, it } from 'node:test';
+        describe('refund', () => {
+            it('requires approval', () => {});
+        });
+        // it('old title', () => {});
+        """,
+        encoding="utf-8",
+    )
+    (root / "other.test.cjs").write_text(
+        "const test = require('node:test'); test('another title', () => {});",
+        encoding="utf-8",
+    )
+    cmd = ("node", "--test", "--test-reporter=tap", "refund tests.mjs", "other.test.cjs")
+    found = mutation(cmd=cmd, expect=("not ok", "refund", "requires approval", "another title"))
+    assert check.problems(found, root) == []
+    stale = mutation(cmd=cmd, expect=("not ok", "old title"))
+    assert check.problems(stale, root) == ['no test is named "old title"']
+    assert check.problems(mutation(cmd=cmd, expect=("✖",)), root) == []
+
+
+def test_node_name_check_skips_ambiguous_calls_and_paths(tmp_path):
+    root = guarded(tmp_path)
+    source = root / "t.test.js"
+    explicit = ("node.exe", "--test", "--test-reporter", "tap", "t.test.js")
+    for declaration in (
+        "test(title, () => {});",
+        "test('known', async (t) => { await t.test(title, () => {}); });",
+        "import { test as register } from 'node:test'; register(title, () => {});",
+        "import register from 'node:test'; register(title, () => {});",
+        "import * as nodeTests from 'node:test'; nodeTests.test(title, () => {});",
+        "const { test: register } = require('node:test'); register(title, () => {});",
+        "const register = require('node:test'); register(title, () => {});",
+    ):
+        source.write_text(declaration, encoding="utf-8")
+        spec = mutation(cmd=explicit, expect=("not ok", "generated"))
+        assert check.problems(spec, root) == [], declaration
+    source.write_text("test('known', () => {});", encoding="utf-8")
+    for cmd in (
+        ("node", "--test"),
+        ("node", "--test", "missing.test.js", "t.test.js"),
+        ("node", "--test", "*.test.js"),
+        ("npm", "run", "test", "--", "t.test.js"),
+        ("node", "--test", "--unknown", "t.test.js"),
+        ("node", "--test", "--test-reporter", "t.test.js"),
+    ):
+        assert check.problems(mutation(cmd=cmd, expect=("not ok", "old title")), root) == [], cmd
+    assert check.problems(mutation(cmd=explicit, expect=("not ok", "old title")), root) == [
+        'no test is named "old title"'
+    ]

@@ -151,9 +151,10 @@ CAUGHT names the test that caught the break:
 - Gradle and Maven, and anything else that writes JUnit XML reports
 - dotnet test
 - swift test
+- PHPUnit
 
-For pytest, Jest, Vitest, go test, cargo test, flutter test and dart test, `check` also makes
-sure the tests a spec expects still exist.
+For pytest, Jest, Vitest, node --test, go test, cargo test, RSpec, Gradle, Maven, flutter test
+and dart test, `check` also makes sure the tests a spec expects still exist.
 
 ## Documentation
 

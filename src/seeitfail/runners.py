@@ -34,6 +34,7 @@ RSPEC = "rspec"
 MAVEN = "maven"
 DOTNET = "dotnet test"
 SWIFT = "swift test"
+PHPUNIT = "phpunit"
 
 # Where Gradle and Maven write their JUnit XML reports, below the folder they run in.
 GRADLE_REPORTS = "**/build/test-results/**/*.xml"
@@ -68,6 +69,7 @@ _FAILURE_LINE: dict[str, Callable[[str], bool]] = {
         _SWIFT_XCTEST_FAILURE.match(line) is not None
         or _SWIFT_TESTING_FAILURE.match(line) is not None
     ),
+    PHPUNIT: lambda line: re.match(r"^\s*\d+\)\s+[\w\\]+::\w+\s*$", line) is not None,
 }
 
 # What a runner prints when the code did not compile, so that no test ran.
@@ -85,6 +87,7 @@ _COMPILE_ERROR = {
     MAVEN: re.compile(r"COMPILATION ERROR"),
     DOTNET: re.compile(r"\berror CS\d+:"),
     SWIFT: re.compile(r"error: (?:emit-module command failed|compile command failed)"),
+    PHPUNIT: re.compile(r"(?m)^\s*(?:ParseError|Fatal error):"),
 }
 
 
@@ -178,6 +181,8 @@ def kind(cmd: str | Sequence[str]) -> str:
         return RSPEC
     if programs & {"mvn", "mvnw"}:
         return MAVEN
+    if "phpunit" in programs:
+        return PHPUNIT
     return ""
 
 
@@ -349,6 +354,103 @@ def go_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
     return problems
 
 
+_JUNIT_CLASS = re.compile(r"\bclass\s+(\w+)\b([^{]*)\{")
+_JUNIT_TEST = r"@(?:\w+\.)*Test\b"
+_JUNIT_METHOD = re.compile(
+    _JUNIT_TEST + r"\s*(?:\([^()]*\)\s*)?(?:\w+\s+)*(?:void|fun)\s+(\w+|`[^`\n]+`)\s*\("
+)
+_JUNIT_NON_CODE = re.compile(
+    r'''//[^\n]*|/\*.*?\*/|'(?:\\.|[^'\\\n])'|""".*?"""|"(?:\\.|[^"\\])*"''', re.S
+)
+
+
+def junit_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
+    """Gradle and Maven expectations that no local Java or Kotlin test can meet."""
+    runner = kind(mutation.cmd)
+    if runner not in (GRADLE, MAVEN) or not mutation.expect:
+        return []
+    found = words(mutation.cmd)
+    selected = [word.removeprefix("-Dtest=") for word in found if word.startswith("-Dtest=")]
+    if len(selected) > 1 or (selected and not re.fullmatch(r"\w+(?:\.\w+)*", selected[0])):
+        return []  # Surefire also accepts patterns, lists and method selectors.
+
+    expected = []
+    for text in mutation.expect:
+        if runner == GRADLE:
+            owner, _, name = text.partition(" > ")
+            if not re.fullmatch(r"\w+(?:\.\w+)*", owner):
+                continue
+        else:
+            owner, name = (selected[0] if selected else ""), text
+        name = name.removesuffix("()")
+        # A bare Maven expect may also be part of an assertion message.
+        if runner == MAVEN and " " in name and not text.endswith("()"):
+            continue
+        if re.fullmatch(r"[^\W\d]\w*(?: \w+)*", name):
+            expected.append((owner.rsplit(".", 1)[-1], name))
+    if not expected:
+        return []
+
+    declared: dict[str, set[str]] = {}
+    uncertain: set[str] = set()
+    try:
+        cwd = _cwd(mutation, root, found).resolve()
+        if not cwd.is_relative_to(root.resolve()):
+            return []
+        # Android keeps Kotlin tests under src/test/java, so both kinds are read in either folder.
+        for pattern in ("src/test/**/*.java", "src/test/**/*.kt"):
+            for path in cwd.rglob(pattern):
+                if not path.resolve().is_relative_to(cwd):
+                    return []
+                stat = path.stat()
+                classes, names = _junit_names(path, stat.st_mtime_ns, stat.st_size)
+                if names is None:
+                    uncertain.update(classes)
+                else:
+                    declared.setdefault(classes[0], set()).update(names)
+        # Tests in another language are not read, so a name without its class may be one of theirs.
+        others = any(
+            next(cwd.rglob(pattern), None)
+            for pattern in ("src/test/**/*.groovy", "src/test/**/*.scala")
+        )
+    except (OSError, UnicodeError, RuntimeError):
+        return []
+    if not declared:
+        return []
+    problems = []
+    for owner, name in expected:
+        if owner in uncertain or (not owner and (uncertain or others)):
+            continue
+        if owner and owner not in declared:
+            # Not in the Java or Kotlin tests read here: it may be an instrumented or Groovy test.
+            continue
+        known = [declared.get(owner, set())] if owner else declared.values()
+        if not any(name in names for names in known):
+            where = f" in {owner}" if owner else ""
+            problems.append(f'no test is named "{name}"{where}')
+    return problems
+
+
+@functools.cache
+def _junit_names(
+    path: pathlib.Path, _mtime: int, _size: int
+) -> tuple[list[str], frozenset[str] | None]:
+    """None means the runner may know a name the source alone cannot tell us."""
+    source = _JUNIT_NON_CODE.sub(" ", path.read_text(encoding="utf-8"))
+    classes = _JUNIT_CLASS.findall(source)
+    owners = [owner for owner, _ in classes]
+    if len(classes) != 1 or re.search(r"\b(?:extends|implements)\b|:", classes[0][1]):
+        return owners, None
+    if re.search(r"@(?:\w+\.)*(?:\w+Test|TestFactory|TestTemplate|DisplayName\w*)\b", source):
+        return owners, None
+    if re.search(r"\bimport\s+\S+\.Test\s+as\b", source):
+        return owners, None
+    matches = _JUNIT_METHOD.findall(source)
+    if len(matches) != len(re.findall(_JUNIT_TEST, source)):
+        return owners, None
+    return owners, frozenset(name.strip("`") for name in matches)
+
+
 _CARGO_FAILED_TEST = re.compile(r"^test (?P<path>\S+) \.\.\. FAILED$")
 _RUST_TEST = re.compile(
     r"^\s*#\[\s*test\s*\]\s*(?:#\[[^\]]*\]\s*)*"
@@ -476,6 +578,33 @@ def js_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
     return problems
 
 
+def node_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
+    """Expected Node test titles no longer declared by explicitly named files."""
+    if kind(mutation.cmd) != NODE or not any(
+        text.strip() in FAILURE_MARKERS for text in mutation.expect
+    ):
+        return []
+    expected = [
+        text.strip()
+        for text in mutation.expect
+        if text.strip() and text.strip() not in FAILURE_MARKERS and "\n" not in text
+    ]
+    if not expected:
+        return []
+    _, targets = _js_targets(mutation, root, NODE)
+    if not targets:
+        return []
+    groups = [_js_test_names(path, node=True) for path in targets]
+    if any(group is None for group in groups):
+        return []
+    # TAP reports suites and their children on separate lines. Expectations
+    # are substrings of the output, not necessarily complete names.
+    titles = {title for group in groups for parts in group or () for title in parts}
+    return [
+        f'no test is named "{title}"' for title in expected if not any(title in t for t in titles)
+    ]
+
+
 _JS_FILE = re.compile(r"\.(?:[cm]?[jt]s|[jt]sx)$", re.I)
 _JS_SWITCHES = frozenset(
     {
@@ -490,6 +619,16 @@ _JS_SWITCHES = frozenset(
     }
 )
 _JS_OPTIONS = frozenset({"--reporter", "--reporters", "--testNamePattern", "-t", "--config", "-c"})
+_NODE_OPTIONS = frozenset(
+    {
+        "--test-reporter",
+        "--test-reporter-destination",
+        "--test-name-pattern",
+        "--test-skip-pattern",
+        "--test-concurrency",
+        "--test-timeout",
+    }
+)
 
 
 def _js_targets(
@@ -505,16 +644,23 @@ def _js_targets(
         found = found[1:]
         if found[:1] in (["--no-install"], ["--"]):
             found = found[1:]
-    if not found or _program(found[0]) != runner:
-        return cwd, []
-    args = iter(found[1:])
+    if runner == NODE:
+        if not found or _program(found[0]) != "node" or found[1:2] != ["--test"]:
+            return cwd, []
+        args = iter(found[2:])
+    else:
+        if not found or _program(found[0]) != runner:
+            return cwd, []
+        args = iter(found[1:])
     files = []
     for word in args:
-        if word in _JS_SWITCHES or word == "--" or (word == "run" and runner == VITEST):
+        if word == "--" or (
+            runner != NODE and (word in _JS_SWITCHES or (word == "run" and runner == VITEST))
+        ):
             continue
-        option, equals, _ = word.partition("=")
-        if option in _JS_OPTIONS:
-            if not equals and not next(args, ""):
+        option, equals, value = word.partition("=")
+        if option in (_NODE_OPTIONS if runner == NODE else _JS_OPTIONS):
+            if not (value if equals else next(args, "")):
                 return cwd, []
             continue
         if word.startswith("-") or not _JS_FILE.search(word) or any(c in word for c in "*?[]$"):
@@ -546,12 +692,12 @@ _JS_MODIFIERS = frozenset({"only", "skip", "todo", "concurrent", "sequential", "
 _JS_TEST_MODULES = frozenset({JEST, VITEST, "@jest/globals"})
 
 
-def _js_test_names(path: pathlib.Path) -> frozenset[tuple[str, ...]] | None:
+def _js_test_names(path: pathlib.Path, *, node: bool = False) -> frozenset[tuple[str, ...]] | None:
     """None if a runtime or unsupported name could have generated the expected title."""
     try:
         stat = path.stat()
         if path.is_file():
-            return _read_js_test_names(path, stat.st_mtime_ns, stat.st_size)
+            return _read_js_test_names(path, stat.st_mtime_ns, stat.st_size, node)
     except (OSError, UnicodeError):
         pass
     return None
@@ -559,7 +705,7 @@ def _js_test_names(path: pathlib.Path) -> frozenset[tuple[str, ...]] | None:
 
 @functools.cache
 def _read_js_test_names(
-    path: pathlib.Path, _mtime: int, _size: int
+    path: pathlib.Path, _mtime: int, _size: int, node: bool
 ) -> frozenset[tuple[str, ...]] | None:
     source = path.read_text(encoding="utf-8-sig")
     tokens = [word for word in _JS_TOKEN.findall(source) if not word.startswith(("/*", "//"))]
@@ -572,17 +718,38 @@ def _read_js_test_names(
     names = set()
     suites: list[tuple[int, str]] = []
     depth = 0
+    node_module = ("'node:test'", '"node:test"')
+    modules = _JS_TEST_MODULES | {"node:test"} if node else _JS_TEST_MODULES
     for i, word in enumerate(tokens):
+        if node:
+            if word == "test" and tokens[max(0, i - 1) : i] == ["."]:
+                # Context subtests may have runtime titles.
+                return None
+            if word in node_module and tokens[max(0, i - 1) : i] == ["from"]:
+                last_import = next((j for j in range(i - 2, -1, -1) if tokens[j] == "import"), i)
+                if tokens[last_import + 1 : last_import + 2] not in (["{"], ["*"], ["test"]):
+                    return None
+            if (
+                word == "test"
+                and tokens[i + 1 : i + 4] == ["=", "require", "("]
+                and any(part in node_module for part in tokens[i + 4 : i + 5])
+            ):
+                continue
         if (
             word == "*"
             and tokens[i + 1 : i + 2] == ["as"]
             and tokens[i + 3 : i + 4] == ["from"]
-            and any(name.strip("'\"") in _JS_TEST_MODULES for name in tokens[i + 4 : i + 5])
+            and any(name.strip("'\"") in modules for name in tokens[i + 4 : i + 5])
         ) or (
             word in ("require", "import")
             and tokens[i + 1 : i + 2] == ["("]
-            and any(name.strip("'\"") in _JS_TEST_MODULES for name in tokens[i + 2 : i + 3])
+            and any(name.strip("'\"") in modules for name in tokens[i + 2 : i + 3])
             and tokens[max(0, i - 2) : i] != ["}", "="]
+            and not (
+                node
+                and tokens[max(0, i - 2) : i] == ["test", "="]
+                and any(part in node_module for part in tokens[i + 2 : i + 3])
+            )
         ):
             # Namespaced or aliased tests could carry a title we can't see.
             return None
@@ -618,6 +785,8 @@ def _read_js_test_names(
             if word.endswith("describe"):
                 if tokens[j + 3 : j + 4] not in (["("], ["function"], ["async"]):
                     return None
+                if node:
+                    names.add((*[name for _, name in suites], title))
                 suites.append((depth + 1, title))
             else:
                 names.add((*[name for _, name in suites], title))
@@ -743,3 +912,64 @@ def _shown(path: pathlib.Path, root: pathlib.Path) -> str:
         return path.relative_to(root).as_posix()
     except ValueError:
         return str(path)
+
+
+def _rspec_examples(path: pathlib.Path) -> dict[str, list[int]] | None:
+    """Index simple quoted blocks. An uncertain nesting invalidates the whole file."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return None
+    stack: list[str | None] = []
+    examples: dict[str, list[int]] = {}
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if re.fullmatch(r"end(?:\s*#.*)?", line):
+            if not stack:
+                return None
+            stack.pop()
+            continue
+        block = re.fullmatch(
+            r"""(?:RSpec\.)?(describe|context|it|specify|example)\s+(["'])(.+?)\2\s+do""",
+            line,
+        )
+        if block:
+            kind_, quote, name = block.groups()
+            if "#{" in name or "\\" in name or quote in name:
+                return None
+            if kind_ in ("describe", "context"):
+                stack.append(name)
+            else:
+                full = " ".join([s for s in stack if s is not None] + [name])
+                examples.setdefault(full, []).append(number)
+                stack.append(None)
+        elif None not in stack and not line.startswith(("require ", "require_relative ")):
+            return None
+    return None if stack else examples
+
+
+def rspec_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
+    """Check the file, line and full example name printed by RSpec."""
+    if kind(mutation.cmd) != RSPEC:
+        return []
+    cwd = _cwd(mutation, root, words(mutation.cmd))
+    problems = []
+    for text in mutation.expect:
+        match = re.fullmatch(r"rspec \./(.+\.rb):([0-9]+) # (.+)", text)
+        if not match:
+            continue
+        filename, line, description = match.groups()
+        path = (cwd / filename).resolve()
+        if not path.is_relative_to(root.resolve()) or not path.is_file():
+            continue
+        examples = _rspec_examples(path)
+        if examples is None:
+            continue
+        locations = examples.get(description, [])
+        if not locations:
+            problems.append(f'no example is named "{description}" in {filename}')
+        elif int(line) not in locations:
+            problems.append(f'"{description}" now starts on line {locations[0]} of {filename}')
+    return problems
