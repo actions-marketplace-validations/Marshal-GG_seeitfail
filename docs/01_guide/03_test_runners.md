@@ -174,10 +174,12 @@ expect: rspec ./spec/refund_spec.rb:4 # refund needs approval
   for each failing example.
 - A spec file that fails to load (`An error occurred while loading`) is
   reported as a compile error, not a failing example.
-- `check` reads a spec file made only of `describe`, `context` and `it`
-  blocks with quoted names, and makes sure the expected example still exists
-  and starts on that line. It skips any other file, such as one with `let`,
-  `subject` or `before`.
+- `check` follows quoted `describe`, `context`, `it`, `specify` and `example`
+  blocks to make sure the expected example still exists and starts on that line.
+  Groups can include one-line helpers like `let(:refund) { Refund.new }`,
+  `let!` and `subject`, and simple `before`, `after` and `around` blocks.
+  If a hook contains another block or the file uses syntax `check` cannot
+  follow, it skips the whole file.
 
 ## Maven
 
@@ -229,6 +231,8 @@ expect: Tests\RefundTest::testNeedsApproval
 
 - PHPUnit prints `<number>) <class>::<method>` for each failing test
   under `There was 1 failure:` or `There were N failures:`.
+- For a data provider, the failure line includes the data set number or name,
+  such as `with data set #0` or `@large amount with data (100, 200)`.
 - seeitfail recognises both `phpunit` and `vendor/bin/phpunit` commands.
 - A syntax error (`ParseError:`) or a fatal error (`Fatal error:`) is
   reported as a compile error, not a failing test.
