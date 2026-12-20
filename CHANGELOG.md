@@ -4,6 +4,13 @@ Versions are YEAR.MONTH.PATCH: see [Releasing](docs/05_infrastructure/runbooks/0
 
 ## Unreleased
 
+## 2026.12.5 (2026-12-20)
+
+- `seeitfail check` finds a python -m unittest spec whose expected test is
+  gone, from the test modules the command names.
+- `seeitfail check` warns when an `expect` includes a test duration from Go,
+  dotnet, XCTest or Swift Testing, which would match only equally fast runs.
+
 ## 2026.12.4 (2026-12-19)
 
 - Four more test runners: dotnet test, swift test (XCTest and Swift

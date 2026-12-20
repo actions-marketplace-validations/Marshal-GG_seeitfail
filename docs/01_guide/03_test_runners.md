@@ -7,7 +7,10 @@ running anything, that the tests a spec expects still exist.
 
 seeitfail recognises the runner from the command, so `pytest`,
 `python -m pytest` and a path to `pytest.exe` are all pytest. Each example
-below shows a mutation's `cmd` and `expect` lines.
+below shows a mutation's `cmd` and `expect` lines. An `expect` text must
+appear in the output exactly as written, so leave out anything that changes
+from run to run, such as a test's duration: `seeitfail check` reports an
+`expect` that holds one.
 
 ## pytest
 
@@ -36,6 +39,10 @@ expect: FAIL: test_needs_approval
   is not a test name.
 - When unittest cannot import a test module, seeitfail treats it as a compile
   error rather than crediting the loader's placeholder as a test failure.
+- `check` reads the test modules the command names, so an expected method
+  that has been renamed or deleted is reported before anything runs.
+  Discovery, a module it cannot find as a file, and a test class that may
+  inherit the method from a base other than `unittest.TestCase` are skipped.
 
 ## flutter test and dart test
 
@@ -202,7 +209,7 @@ expect: needsApproval
 
 ```text
 cmd: dotnet test
-expect: Failed Refunds.Tests.RefundTest.NeedsApproval [137 ms]
+expect: Failed Refunds.Tests.RefundTest.NeedsApproval
 ```
 
 - `dotnet test` prints `Failed <test name> [<duration>]` for each failing test.
@@ -214,7 +221,7 @@ expect: Failed Refunds.Tests.RefundTest.NeedsApproval [137 ms]
 
 ```text
 cmd: swift test
-expect: Test Case 'RefundTests.testNeedsApproval' failed (0.001 seconds).
+expect: Test Case 'RefundTests.testNeedsApproval' failed
 ```
 
 - XCTest reports a failing case with `Test Case '<name>' failed (<duration>).`
