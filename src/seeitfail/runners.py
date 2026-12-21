@@ -10,6 +10,7 @@ its mutation expects.
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import glob
 import os
@@ -665,6 +666,301 @@ def _unittest_checkable(path: pathlib.Path, class_name: str | None) -> bool:
     return all(only_test_case(bases) for _, bases in classes)
 
 
+def phpunit_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
+    """Each ``<class>::<method>`` a PHPUnit mutation expects that its test files no longer declare.
+
+    Only a command that names its test files is checked.  A folder, no file
+    at all, a ``--filter``, a file that cannot be found, and a test class
+    that extends another test class or uses a trait, either of which may
+    supply the method, are all skipped: a name missing from the files read
+    then proves nothing, and the check never reports a test that exists.
+    PHP method names ignore case, so names are compared without it.
+    """
+    if kind(mutation.cmd) != PHPUNIT:
+        return []
+    expected: list[str] = []
+    for text in mutation.expect:
+        match = _PHPUNIT_EXPECT.match(text)
+        if match and match["method"] not in expected:
+            expected.append(match["method"])
+    if not expected:
+        return []
+    found = words(mutation.cmd)
+    args = found[_index(found, "phpunit") + 1 :]
+    files: list[str] = []
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--filter" or arg.startswith("--filter="):
+            return []
+        if arg in _PHPUNIT_VALUE_OPTIONS:
+            index += 2
+            continue
+        if not arg.startswith("-"):
+            if not arg.endswith(".php"):
+                return []
+            files.append(arg)
+        index += 1
+    if not files:
+        return []
+    cwd = _cwd(mutation, root, found)
+    sources = []
+    for name in files:
+        path = cwd / name
+        if not path.is_file():
+            return []
+        stat = path.stat()
+        source = _pytest_source(path, stat.st_mtime_ns, stat.st_size)
+        if any(
+            base.lstrip("\\") not in _PHPUNIT_TEST_CASE for base in _PHP_EXTENDS.findall(source)
+        ):
+            return []
+        body = _PHP_CLASS_BODY.search(source)
+        if body and _PHP_TRAIT_USE.search(source, body.end()):
+            return []
+        sources.append(source)
+    declared = {
+        name.casefold()
+        for source in sources
+        for pattern in (_PHP_TEST_METHOD, _PHP_MARKED_TEST)
+        for name in pattern.findall(source)
+    }
+    return [f'no test is named "{name}"' for name in expected if name.casefold() not in declared]
+
+
+_PHPUNIT_EXPECT = re.compile(r"\s*(?:\d+\)\s+)?[\w\\]+::(?P<method>\w+)")
+_PHPUNIT_VALUE_OPTIONS = frozenset(
+    {
+        "-c",
+        "--configuration",
+        "--bootstrap",
+        "--testsuite",
+        "--exclude-testsuite",
+        "--group",
+        "--exclude-group",
+        "--covers",
+        "--uses",
+        "--log-junit",
+        "--log-teamcity",
+        "--cache-directory",
+        "--coverage-clover",
+        "--coverage-html",
+        "--coverage-php",
+        "--coverage-text",
+        "--coverage-xml",
+        "--order-by",
+        "--random-order-seed",
+    }
+)
+_PHPUNIT_TEST_CASE = frozenset({"TestCase", "PHPUnit\\Framework\\TestCase"})
+_PHP_EXTENDS = re.compile(r"\bclass\s+\w+\s+extends\s+([\w\\]+)")
+# A ``use`` inside a class body brings in a trait; the imports above the class are not read.
+_PHP_CLASS_BODY = re.compile(r"\bclass\s+\w+[^{]*\{")
+_PHP_TRAIT_USE = re.compile(r"^\s*use\s+\\?\w", re.M)
+_PHP_TEST_METHOD = re.compile(r"\bfunction\s+(test\w*)\s*\(", re.I)
+_PHP_MARKED_TEST = re.compile(
+    r"(?:#\[[^\]]*\bTest\b[^\]]*\]|@test\b)[^{;]*?\bfunction\s+(\w+)\s*\(", re.S
+)
+
+
+def dotnet_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
+    """Each ``Failed <namespace>.<class>.<method>`` a dotnet test mutation expects that the
+    project no longer declares as a test.
+
+    The project is the spec's folder, or the folder or ``.csproj`` the command
+    names; a solution or anything else it cannot map is skipped.  A test is a
+    method marked ``[Fact]``, ``[Theory]``, ``[Test]``, ``[TestCase]`` or
+    ``[TestMethod]`` in a class of that name in that namespace, block or
+    file-scoped.  A nested class, a class with a base class, and a ``partial``
+    class that lacks the method are skipped, since the method may be declared
+    where this check cannot see it, so the check never reports a test that exists.
+    For the same reason, in a project that gives its tests names of their own
+    (``DisplayName``, ``TestName``, ``SetName``), a name that matches no class
+    is skipped: it may be one of those.
+    """
+    if kind(mutation.cmd) != DOTNET:
+        return []
+    expected: list[str] = []
+    for text in mutation.expect:
+        match = _DOTNET_EXPECT.match(text)
+        if match and match["name"] not in expected:
+            expected.append(match["name"])
+    if not expected:
+        return []
+    found = words(mutation.cmd)
+    folder = _dotnet_project(_cwd(mutation, root, found), found[_index(found, "test") + 1 :])
+    if folder is None:
+        return []
+    sources = [
+        path.read_text(encoding="utf-8", errors="replace")
+        for path in sorted(folder.rglob("*.cs"))
+        if not {"bin", "obj"} & set(path.relative_to(folder).parts)
+    ]
+    classes = [item for source in sources for item in _dotnet_classes(source)]
+    named = any(_CS_OWN_NAME.search(source) for source in sources)
+    problems = []
+    for name in expected:
+        if "+" in name or name.count(".") < 1:
+            continue
+        *namespace, cls, method = name.split(".")
+        matches = [c for c in classes if c.name == cls and c.namespace == ".".join(namespace)]
+        if not matches and named:
+            continue
+        if any(c.nested or c.inherits for c in matches):
+            continue
+        if any(method in c.tests for c in matches):
+            continue
+        if any(c.partial for c in matches):
+            continue
+        problems.append(f'no test is named "{name}"')
+    return problems
+
+
+@dataclasses.dataclass(frozen=True)
+class _DotnetClass:
+    name: str
+    namespace: str
+    nested: bool
+    inherits: bool
+    partial: bool
+    tests: frozenset[str]
+
+
+def _dotnet_project(cwd: pathlib.Path, args: list[str]) -> pathlib.Path | None:
+    """The folder of the project a ``dotnet test`` command tests, or None for a solution."""
+    target = None
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in _DOTNET_VALUE_OPTIONS:
+            index += 2
+            continue
+        if not arg.startswith("-"):
+            if target is not None:
+                return None
+            target = arg
+        index += 1
+    if target is None:
+        return cwd if cwd.is_dir() and not any(cwd.glob("*.sln*")) else None
+    path = cwd / target
+    if path.suffix == ".csproj" and path.is_file():
+        return path.parent
+    if path.is_dir() and not any(path.glob("*.sln*")):
+        return path
+    return None
+
+
+def _dotnet_classes(source: str) -> list[_DotnetClass]:
+    """The classes in one C# file, with their namespace and the test methods in their body."""
+    file_scoped = _CS_FILE_NAMESPACE.search(source)
+    blocks = [
+        (match.end() - 1, _closing_brace(source, match.end() - 1), match["name"])
+        for match in _CS_BLOCK_NAMESPACE.finditer(source)
+    ]
+    spans = [
+        (match.end() - 1, _closing_brace(source, match.end() - 1))
+        for match in _CS_CLASS.finditer(source)
+    ]
+    result = []
+    for match, (start, end) in zip(_CS_CLASS.finditer(source), spans, strict=True):
+        enclosing = [name for open_, close, name in blocks if open_ < start < close]
+        namespace = (
+            ".".join(enclosing) if enclosing else (file_scoped["name"] if file_scoped else "")
+        )
+        depth = _brace_depth(source, match.start()) - len(enclosing)
+        bases = [base.strip() for base in (match["bases"] or "").split(",") if base.strip()]
+        body = list(source[start + 1 : end])
+        for inner_start, inner_end in spans:
+            if start < inner_start < end:
+                inner_class = source.rfind("class", start, inner_start)
+                for index in range(max(inner_class, start + 1), min(inner_end + 1, end)):
+                    body[index - start - 1] = " "
+        body = "".join(body)
+        tests = frozenset(
+            declaration["method"]
+            for declaration in _CS_METHOD.finditer(body)
+            if _CS_TEST_ATTRIBUTE.search(declaration["attributes"])
+        )
+        result.append(
+            _DotnetClass(
+                name=match["name"],
+                namespace=namespace,
+                nested=depth > 0,
+                inherits=any(not _CS_INTERFACE.match(base) for base in bases),
+                partial="partial" in match["modifiers"].split(),
+                tests=tests,
+            )
+        )
+    return result
+
+
+def _closing_brace(source: str, start: int) -> int:
+    """The index of the brace that closes the one at [start], or the end of [source]."""
+    depth = 0
+    for index in range(start, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index
+    return len(source)
+
+
+def _brace_depth(source: str, end: int) -> int:
+    """How many braces are open at [end] in [source]."""
+    return source.count("{", 0, end) - source.count("}", 0, end)
+
+
+_DOTNET_EXPECT = re.compile(r"\s*Failed\s+(?P<name>[\w.+]+)")
+_DOTNET_VALUE_OPTIONS = frozenset(
+    {
+        "-c",
+        "--configuration",
+        "-f",
+        "--framework",
+        "--filter",
+        "-l",
+        "--logger",
+        "-o",
+        "--output",
+        "-r",
+        "--runtime",
+        "--results-directory",
+        "-s",
+        "--settings",
+        "-a",
+        "--test-adapter-path",
+        "-v",
+        "--verbosity",
+        "--collect",
+        "-e",
+        "--environment",
+    }
+)
+_CS_FILE_NAMESPACE = re.compile(r"^\s*namespace\s+(?P<name>[\w.]+)\s*;", re.M)
+_CS_BLOCK_NAMESPACE = re.compile(r"\bnamespace\s+(?P<name>[\w.]+)\s*\{")
+_CS_CLASS = re.compile(
+    r"(?P<modifiers>(?:\b(?:public|internal|private|protected|static|sealed|abstract|partial)\s+)*)"
+    r"\bclass\s+(?P<name>\w+)\s*(?:<[^>{]*>)?\s*"
+    # A primary constructor's parameters, as in ``class RefundTest(Database db)``.
+    r"(?:\([^)]*\)\s*)?"
+    r"(?::\s*(?P<bases>[^{]+?))?\s*(?:where\b[^{]*)?\{"
+)
+_CS_INTERFACE = re.compile(r"I[A-Z]\w*(?:<.*>)?$")
+_CS_METHOD = re.compile(
+    # An attribute may hold brackets or strings of its own: ``[InlineData(new[] { 1 })]``.
+    r'(?P<attributes>(?:\[(?:[^\[\]"]|"(?:\\.|[^"\\])*"|\[[^\[\]]*\])*\]\s*)*)'
+    r"(?:\b(?:public|private|protected|internal|static|async|virtual|override|sealed)\s+)*"
+    r"[\w<>\[\],.?]+\s+(?P<method>\w+)\s*(?:<[^>(]*>)?\s*\("
+)
+_CS_TEST_ATTRIBUTE = re.compile(r"\b(?:Fact|Theory|Test|TestCase|TestMethod)\b")
+# A name a project gives a test, which ``dotnet test`` prints in place of the method's.
+_CS_OWN_NAME = re.compile(
+    r"\b(?:DisplayName|TestName)\s*=|\.SetName\s*\(|\[\s*(?:Data)?TestMethod\s*\(\s*\""
+)
+
+
 def js_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
     """The Jest or Vitest failure names that explicit test files no longer declare."""
     runner = kind(mutation.cmd)
@@ -1146,3 +1442,129 @@ def rspec_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
         elif int(line) not in locations:
             problems.append(f'"{description}" now starts on line {locations[0]} of {filename}')
     return problems
+
+
+_SWIFT_XCTEST_EXPECT = re.compile(
+    r"^Test Case '(?:(?P<module>\w+)\.)?(?P<cls>\w+)\.(?P<method>\w+)' failed$"
+)
+_SWIFT_NON_CODE = re.compile(r'''//[^\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"''', re.S)
+_SWIFT_TYPE_HEADER = re.compile(
+    r"\b(?P<kind>class|extension)\s+(?P<name>\w+)(?:\s*<[^>]*>)?"
+    r"(?P<bases>\s*:[^{]*)?(?:\s+where\b[^{]*)?\s*\{"
+)
+_SWIFT_FUNC = re.compile(r"\bfunc\s+(?P<name>\w+)\s*\(")
+
+
+def swift_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
+    """Each failed XCTest case a swift test mutation expects that no Swift test declares.
+
+    The Swift files in the package's ``Tests`` folder are read, in the package
+    that ``--package-path`` names when it is given.  A class whose superclass
+    is not ``XCTestCase`` is skipped, since it may inherit the test, and so is
+    an expect from Swift Testing: the check never reports a test that exists.
+    """
+    if kind(mutation.cmd) != SWIFT or not mutation.expect:
+        return []
+    expected = [
+        (match["cls"], match["method"])
+        for text in mutation.expect
+        if (match := _SWIFT_XCTEST_EXPECT.fullmatch(text.strip()))
+    ]
+    if not expected:
+        return []
+
+    found = words(mutation.cmd)
+    declared_classes: set[str] = set()
+    methods: dict[str, set[str]] = {}
+    uncertain: set[str] = set()
+    saw_swift = False
+    try:
+        cwd = (_cwd(mutation, root, found) / _swift_package(found)).resolve()
+        if not cwd.is_relative_to(root.resolve()):
+            return []
+        tests_dir = cwd / "Tests"
+        if not tests_dir.is_dir():
+            return []
+        for path in tests_dir.rglob("*.swift"):
+            if not path.resolve().is_relative_to(cwd):
+                return []
+            saw_swift = True
+            stat = path.stat()
+            file_classes, file_methods, file_uncertain = _swift_names(
+                path, stat.st_mtime_ns, stat.st_size
+            )
+            declared_classes.update(file_classes)
+            uncertain.update(file_uncertain)
+            for cls, names in file_methods:
+                methods.setdefault(cls, set()).update(names)
+    except (OSError, UnicodeError, RuntimeError):
+        return []
+    if not saw_swift:
+        return []
+
+    problems = []
+    for cls, method in expected:
+        if cls in uncertain:
+            continue
+        if cls not in declared_classes or method not in methods.get(cls, ()):
+            problems.append(f'no test is named "{cls}.{method}"')
+    return problems
+
+
+def _swift_package(found: list[str]) -> str:
+    """The folder ``--package-path`` names, or the command's own folder."""
+    for index, word in enumerate(found):
+        if word == "--package-path" and index + 1 < len(found):
+            return found[index + 1]
+        if word.startswith("--package-path="):
+            return word.partition("=")[2]
+    return "."
+
+
+@functools.cache
+def _swift_names(
+    path: pathlib.Path, _mtime: int, _size: int
+) -> tuple[frozenset[str], tuple[tuple[str, frozenset[str]], ...], frozenset[str]]:
+    """The classes one Swift file declares, the functions in each class or extension, and
+    the classes whose superclass is not ``XCTestCase``.
+
+    Each version of a file is read once, because many mutations share a few test files.
+    """
+    source = _SWIFT_NON_CODE.sub(" ", path.read_text(encoding="utf-8"))
+    classes: set[str] = set()
+    methods: dict[str, set[str]] = {}
+    uncertain: set[str] = set()
+
+    pos = 0
+    while (match := _SWIFT_TYPE_HEADER.search(source, pos)) is not None:
+        decl_kind = match["kind"]
+        name = match["name"]
+        bases_raw = (match["bases"] or "").lstrip(":").strip()
+        if decl_kind == "class":
+            classes.add(name)
+            if bases_raw:
+                first_base = bases_raw.split(",", 1)[0].strip().rsplit(".", 1)[-1]
+                if first_base and first_base != "XCTestCase":
+                    uncertain.add(name)
+
+        body_start = match.end()
+        depth = 1
+        i = body_start
+        while i < len(source) and depth > 0:
+            ch = source[i]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            i += 1
+        body = source[body_start : i - 1 if depth == 0 else i]
+        found_funcs = _SWIFT_FUNC.findall(body)
+        if found_funcs:
+            methods.setdefault(name, set()).update(found_funcs)
+        pos = i
+
+    return (
+        frozenset(classes),
+        tuple((cls, frozenset(names)) for cls, names in sorted(methods.items())),
+        frozenset(uncertain),
+    )

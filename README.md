@@ -38,8 +38,10 @@ Python 3.11 or newer, nothing else to install, and your tests can be in any lang
 - **The right test, for the right reason.** You name the test that must fail and the failure it
   must show. Any other failure reads WRONG REASON, never a pass.
 - **Your code comes back exactly.** Byte for byte, even if you stop a run halfway.
-- **Any language, any test runner.** pytest, Jest, Vitest, Node, Go, cargo, RSpec, Flutter, Dart,
-  Gradle and Maven name the test that caught the break. Any other command works by its exit code.
+- **Any language, any test runner.** pytest, `python -m unittest`, Jest, Vitest, `node --test`,
+  `go test`, `cargo test`, RSpec, `flutter test`, `dart test`, Gradle, Maven, `dotnet test`,
+  `swift test` and PHPUnit name the test that caught the break. Other commands are judged by their
+  exit code.
 - **Seconds, not hours.** Only the tests you name run: the clip above judges three breaks in about
   three seconds.
 - **Made for tests written by AI.** An agent can write a test that passes without testing anything.
@@ -127,13 +129,26 @@ change to the code has left a spec behind.
 ## In CI
 
 ```yaml
-- uses: Marshal-GG/seeitfail@v2026.12.5
+- uses: Marshal-GG/seeitfail@v2026.12.6
   with:
     command: check
 ```
 
 `check` on every push takes seconds; `run` breaks the code and runs your tests. There is a
 pre-commit hook too: [continuous integration](https://github.com/Marshal-GG/seeitfail/blob/main/docs/01_guide/04_continuous_integration.md).
+
+## With a coding agent
+
+A skill teaches your coding agent to prove the tests it writes can fail: it writes the spec, runs
+it and reports the verdict, and a MISSED is reported as a finding, never as a pass. In Claude Code:
+
+```sh
+claude plugin marketplace add Marshal-GG/seeitfail
+claude plugin install seeitfail@seeitfail
+```
+
+Other agents that read skills: `npx skills add Marshal-GG/seeitfail`. More in
+[with a coding agent](https://github.com/Marshal-GG/seeitfail/blob/main/docs/01_guide/06_coding_agents.md).
 
 ## Test runners
 
@@ -154,7 +169,8 @@ CAUGHT names the test that caught the break:
 - PHPUnit
 
 For pytest, python -m unittest, Jest, Vitest, node --test, go test, cargo test, RSpec, Gradle,
-Maven, flutter test and dart test, `check` also makes sure the tests a spec expects still exist.
+Maven, dotnet test, swift test, PHPUnit, flutter test and dart test, `check` also makes sure the
+tests a spec expects still exist.
 For every runner it reports an `expect` that holds a test's duration, which only a run that
 takes exactly as long would match.
 

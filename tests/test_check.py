@@ -841,3 +841,320 @@ def test_timed_expects_only_reports_duration_shapes():
     assert all(text in problem for text, problem in zip(timed, found, strict=True))
     assert runners.timed_expects(mutation(expect=stable)) == []
     assert runners.timed_expects(mutation(expect=())) == []
+
+
+_PHPUNIT_TEST_FILE = """<?php
+namespace Tests;
+
+use PHPUnit\\Framework\\Attributes\\DataProvider;
+use PHPUnit\\Framework\\Attributes\\Test;
+use PHPUnit\\Framework\\TestCase;
+
+final class RefundTest extends TestCase
+{
+    public function testNeedsApproval(): void {}
+
+    #[Test]
+    #[DataProvider('amounts')]
+    public function allowsSmallAmounts(int $amount): void {}
+
+    /**
+     * @test
+     */
+    public function rejectsNegative(): void {}
+
+    public static function amounts(): array { return [[1]]; }
+
+    private function helper(): void {}
+}
+"""
+
+
+def _phpunit(cmd: str, *expect: str, cwd: str = ""):
+    return mutation(cmd=cmd, expect=expect, cwd=cwd)
+
+
+def test_check_finds_a_phpunit_test_that_is_gone(tmp_path, monkeypatch):
+    root = guarded(tmp_path)
+
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("check must not execute PHPUnit")
+
+    monkeypatch.setattr("subprocess.Popen", must_not_run)
+    (root / "tests").mkdir()
+    (root / "tests" / "RefundTest.php").write_text(_PHPUNIT_TEST_FILE, encoding="utf-8")
+    for cmd in (
+        "vendor/bin/phpunit tests/RefundTest.php",
+        "phpunit --bootstrap vendor/autoload.php -c phpunit.xml tests/RefundTest.php",
+    ):
+        for current in (
+            "Tests\\RefundTest::testNeedsApproval",
+            "1) Tests\\RefundTest::allowsSmallAmounts with data set #0",
+            'Tests\\RefundTest::allowsSmallAmounts with data set "small"',
+            "Tests\\RefundTest::rejectsNegative",
+            "Tests\\RefundTest::TESTNEEDSAPPROVAL",
+            "Failed asserting that 4 is identical to 3.",
+        ):
+            assert check.problems(_phpunit(cmd, current), root) == [], (cmd, current)
+        assert check.problems(_phpunit(cmd, "Tests\\RefundTest::testGone"), root) == [
+            'no test is named "testGone"'
+        ], cmd
+    cmd = "vendor/bin/phpunit tests/RefundTest.php"
+    assert check.problems(_phpunit(cmd, "Tests\\RefundTest::helper"), root) == [
+        'no test is named "helper"'
+    ]
+
+
+def test_phpunit_names_follow_the_command_folder(tmp_path):
+    (tmp_path / "api" / "tests").mkdir(parents=True)
+    (tmp_path / "api" / "tests" / "RefundTest.php").write_text(_PHPUNIT_TEST_FILE, encoding="utf-8")
+    cmd = "vendor/bin/phpunit tests/RefundTest.php"
+    current = _phpunit(cmd, "Tests\\RefundTest::testNeedsApproval", cwd="api")
+    assert runners.phpunit_stale_names(current, tmp_path) == []
+    gone = _phpunit(cmd, "Tests\\RefundTest::testGone", cwd="api")
+    assert runners.phpunit_stale_names(gone, tmp_path) == ['no test is named "testGone"']
+
+
+def test_phpunit_name_check_skips_what_it_cannot_resolve(tmp_path):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "RefundTest.php").write_text(_PHPUNIT_TEST_FILE, encoding="utf-8")
+    (tests / "InheritedTest.php").write_text(
+        "<?php\nfinal class InheritedTest extends BaseRefundTest\n{\n}\n", encoding="utf-8"
+    )
+    (tests / "TraitTest.php").write_text(
+        "<?php\nuse PHPUnit\\Framework\\TestCase;\n\n"
+        "final class TraitTest extends TestCase\n{\n    use RefundChecks;\n}\n",
+        encoding="utf-8",
+    )
+    gone = "Tests\\RefundTest::testGone"
+    for cmd in (
+        "vendor/bin/phpunit",
+        "vendor/bin/phpunit tests",
+        "vendor/bin/phpunit --filter testGone tests/RefundTest.php",
+        "vendor/bin/phpunit --filter=testGone tests/RefundTest.php",
+        "vendor/bin/phpunit tests/MovedTest.php",
+        "vendor/bin/phpunit tests/InheritedTest.php",
+        "vendor/bin/phpunit tests/RefundTest.php tests/InheritedTest.php",
+        "vendor/bin/phpunit tests/TraitTest.php",
+        "python -m pytest tests/RefundTest.php",
+    ):
+        assert runners.phpunit_stale_names(_phpunit(cmd, gone), tmp_path) == [], cmd
+
+
+def test_check_finds_a_swift_test_name_that_is_gone(tmp_path):
+    root = guarded(tmp_path)
+    tests = root / "Tests" / "RefundTests"
+    tests.mkdir(parents=True)
+    (tests / "RefundTests.swift").write_text(
+        "import XCTest\n"
+        "final class RefundTests: XCTestCase {\n"
+        "    func testNeedsApproval() {}\n"
+        "}\n"
+        "class BaseTests: XCTestCase {\n"
+        "    func testShared() {}\n"
+        "}\n"
+        "class ChildTests: BaseTests {}\n",
+        encoding="utf-8",
+    )
+    (tests / "RefundTests+Where.swift").write_text(
+        "extension RefundTests where Self: AnyObject {\n    func testFromWhere() {}\n}\n",
+        encoding="utf-8",
+    )
+    (tests / "RefundTests+Extra.swift").write_text(
+        "extension RefundTests {\n    func testFromExtension() {}\n}\n",
+        encoding="utf-8",
+    )
+
+    def problems(*expects):
+        return check.problems(mutation(cmd="swift test", expect=expects), root)
+
+    assert problems("Test Case 'RefundTests.testNeedsApproval' failed") == []
+    assert problems("Test Case 'RefundTests.testFromExtension' failed") == []
+    assert problems("Test Case 'RefundTests.testFromWhere' failed") == []
+    assert problems("Test Case 'RefundTests.testRemoved' failed") == [
+        'no test is named "RefundTests.testRemoved"'
+    ]
+    assert problems("Test Case 'MissingTests.testAnything' failed") == [
+        'no test is named "MissingTests.testAnything"'
+    ]
+    assert problems("Test Case 'ChildTests.testShared' failed") == []
+    assert problems('✘ Test "needs approval" failed') == []
+
+
+def test_swift_names_follow_the_package_path(tmp_path):
+    root_tests = tmp_path / "Tests" / "RootTests"
+    root_tests.mkdir(parents=True)
+    (root_tests / "RootTests.swift").write_text(
+        "import XCTest\nfinal class RootTests: XCTestCase {}\n", encoding="utf-8"
+    )
+    core = tmp_path / "Packages" / "Core" / "Tests" / "CoreTests"
+    core.mkdir(parents=True)
+    (core / "CoreTests.swift").write_text(
+        "import XCTest\nfinal class CoreTests: XCTestCase {\n    func testCore() {}\n}\n",
+        encoding="utf-8",
+    )
+    for cmd in (
+        "swift test --package-path Packages/Core",
+        "swift test --package-path=Packages/Core",
+    ):
+        current = mutation(cmd=cmd, expect=("Test Case 'CoreTests.testCore' failed",))
+        assert runners.swift_stale_names(current, tmp_path) == [], cmd
+        gone = mutation(cmd=cmd, expect=("Test Case 'CoreTests.testGone' failed",))
+        assert runners.swift_stale_names(gone, tmp_path) == [
+            'no test is named "CoreTests.testGone"'
+        ], cmd
+
+
+_XUNIT_TEST_FILE = """using Xunit;
+
+namespace Refunds.Tests;
+
+public class RefundTest : IClassFixture<Database>
+{
+    [Fact]
+    public void NeedsApproval() { Assert.True(Helper()); }
+
+    [Theory]
+    [InlineData(1)]
+    public async Task AllowsSmall(int amount) { }
+
+    private bool Helper() => true;
+
+    public class Nested
+    {
+        [Fact] public void Deep() { }
+    }
+}
+"""
+
+_NUNIT_TEST_FILE = """namespace Shop.Tests {
+    public class CartTests {
+        [Test] public void Adds() { }
+
+        [TestCase(1, 2)]
+        public void Sums(int a, int b) { }
+    }
+}
+"""
+
+
+_PRIMARY_TEST_FILE = """namespace Refunds.Tests;
+
+public class PrimaryTest(Database db) : IClassFixture<Database>
+{
+    [Fact]
+    public void Connects() { }
+
+    [Theory]
+    [InlineData(new[] { 1, 2 })]
+    public void Sums(int[] values) { }
+
+    [Theory]
+    [InlineData("a]b")]
+    public void Parses(string text) { }
+}
+"""
+
+
+def _dotnet(cmd: str, *expect: str, cwd: str = ""):
+    return mutation(cmd=cmd, expect=expect, cwd=cwd)
+
+
+def _dotnet_project(root, folder: str = "tests/Refunds.Tests"):
+    project = root / folder
+    project.mkdir(parents=True)
+    (project / "Refunds.Tests.csproj").write_text("<Project />\n", encoding="utf-8")
+    (project / "RefundTest.cs").write_text(_XUNIT_TEST_FILE, encoding="utf-8")
+    (project / "CartTests.cs").write_text(_NUNIT_TEST_FILE, encoding="utf-8")
+    (project / "PrimaryTest.cs").write_text(_PRIMARY_TEST_FILE, encoding="utf-8")
+    (project / "obj").mkdir()
+    (project / "obj" / "Stale.cs").write_text(
+        "namespace Refunds.Tests;\npublic class RefundTest { [Fact] public void Gone() { } }\n",
+        encoding="utf-8",
+    )
+    return project
+
+
+def test_check_finds_a_dotnet_test_that_is_gone(tmp_path, monkeypatch):
+    root = guarded(tmp_path)
+
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("check must not execute dotnet")
+
+    monkeypatch.setattr("subprocess.Popen", must_not_run)
+    _dotnet_project(root)
+    for cmd in (
+        "dotnet test tests/Refunds.Tests",
+        "dotnet test tests/Refunds.Tests/Refunds.Tests.csproj -c Release --filter Refund",
+    ):
+        for current in (
+            "Failed Refunds.Tests.RefundTest.NeedsApproval",
+            "Failed Refunds.Tests.RefundTest.AllowsSmall(amount: 1)",
+            "Failed Shop.Tests.CartTests.Adds",
+            "Failed Shop.Tests.CartTests.Sums(1,2)",
+            "Failed Refunds.Tests.PrimaryTest.Connects",
+            "Failed Refunds.Tests.PrimaryTest.Sums",
+            "Failed Refunds.Tests.PrimaryTest.Parses",
+            "Assert.Equal() Failure",
+        ):
+            assert check.problems(_dotnet(cmd, current), root) == [], (cmd, current)
+        for gone in (
+            "Refunds.Tests.RefundTest.Gone",
+            "Refunds.Tests.RefundTest.Helper",
+            "Refunds.Tests.RefundTest.Deep",
+            "Other.Tests.RefundTest.NeedsApproval",
+        ):
+            assert check.problems(_dotnet(cmd, f"Failed {gone}"), root) == [
+                f'no test is named "{gone}"'
+            ], (cmd, gone)
+
+
+def test_dotnet_names_follow_the_command_folder(tmp_path):
+    _dotnet_project(tmp_path)
+    cwd = "tests/Refunds.Tests"
+    current = _dotnet("dotnet test", "Failed Refunds.Tests.RefundTest.NeedsApproval", cwd=cwd)
+    assert runners.dotnet_stale_names(current, tmp_path) == []
+    gone = _dotnet("dotnet test", "Failed Refunds.Tests.RefundTest.Gone", cwd=cwd)
+    assert runners.dotnet_stale_names(gone, tmp_path) == [
+        'no test is named "Refunds.Tests.RefundTest.Gone"'
+    ]
+
+
+def test_dotnet_name_check_skips_what_it_cannot_resolve(tmp_path):
+    project = _dotnet_project(tmp_path)
+    (project / "Inherited.cs").write_text(
+        "namespace Refunds.Tests;\npublic class InheritedTest : RefundBase { }\n", encoding="utf-8"
+    )
+    (project / "Partial.cs").write_text(
+        "namespace Refunds.Tests;\n"
+        "public partial class PartialTest { [Fact] public void Here() { } }\n",
+        encoding="utf-8",
+    )
+    (project / "Named.cs").write_text(
+        "namespace Refunds.Tests;\n"
+        "public class NamedTest\n{\n"
+        '    [Fact(DisplayName = "Refund.approval needs a manager")]\n'
+        "    public void NeedsApproval() { }\n}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "Refunds.sln").write_text("\n", encoding="utf-8")
+    for cmd, name in (
+        ("dotnet test tests/Refunds.Tests", "Refunds.Tests.InheritedTest.Gone"),
+        ("dotnet test tests/Refunds.Tests", "Refunds.Tests.PartialTest.Gone"),
+        ("dotnet test tests/Refunds.Tests", "Refunds.Tests.RefundTest+Nested.Gone"),
+        ("dotnet test tests/Refunds.Tests", "Refunds.Tests.Nested.Gone"),
+        ("dotnet test tests/Refunds.Tests", "Refund.approval needs a manager"),
+        ("dotnet test", "Refunds.Tests.RefundTest.Gone"),
+        ("dotnet test Refunds.sln", "Refunds.Tests.RefundTest.Gone"),
+        ("dotnet test tests/Missing", "Refunds.Tests.RefundTest.Gone"),
+        ("python -m pytest tests", "Refunds.Tests.RefundTest.Gone"),
+    ):
+        assert runners.dotnet_stale_names(_dotnet(cmd, f"Failed {name}"), tmp_path) == [], (
+            cmd,
+            name,
+        )
+    gone = _dotnet("dotnet test tests/Refunds.Tests", "Failed Refunds.Tests.RefundTest.Gone")
+    assert runners.dotnet_stale_names(gone, tmp_path) == [
+        'no test is named "Refunds.Tests.RefundTest.Gone"'
+    ]
