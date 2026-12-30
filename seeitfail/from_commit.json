@@ -1,0 +1,445 @@
+{
+  "about": "from-commit: the spec that keeps a fix guarded, written only when a test of the commit fails for the right reason.",
+  "mutations": [
+    {
+      "name": "a test file is undone as code",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if _TEST_NAME.match(name) or any(part in _TEST_FOLDERS for part in parts[:-1]):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_test_files_and_docs_are_never_undone"],
+      "expect": ["FAILED tests/test_from_commit.py::test_test_files_and_docs_are_never_undone"]
+    },
+    {
+      "name": "documentation is undone as code",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if name.lower().endswith(_DOCS)",
+      "new": "    if False",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_test_files_and_docs_are_never_undone"],
+      "expect": ["FAILED tests/test_from_commit.py::test_test_files_and_docs_are_never_undone"]
+    },
+    {
+      "name": "a hunk no test notices is written",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if tried.verdict.kind != run.CAUGHT:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_hunk_no_test_notices_is_reported_not_written"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_hunk_no_test_notices_is_reported_not_written"]
+    },
+    {
+      "name": "a run that never compiled is written",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not tried.compiled:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_fix_whose_undoing_stops_the_code_compiling_is_not_written"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_fix_whose_undoing_stops_the_code_compiling_is_not_written"]
+    },
+    {
+      "name": "a run with no failing test of the commit is written",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not tried.mutation.expect:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_run_where_no_test_of_the_commit_fails_is_not_written"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_run_where_no_test_of_the_commit_fails_is_not_written"]
+    },
+    {
+      "name": "tests that fail with the fix in place are trusted",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if clean.code != 0:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_the_commits_tests_must_pass_with_the_fix"],
+      "expect": ["FAILED tests/test_from_commit.py::test_the_commits_tests_must_pass_with_the_fix"]
+    },
+    {
+      "name": "a merge commit is read as one change",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if len(parents) != 1 and not (merges and parents):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_merge_commit_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_merge_commit_is_refused"]
+    },
+    {
+      "name": "a commit without a test is read",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not tests:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_commit_without_a_test_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_commit_without_a_test_is_refused"]
+    },
+    {
+      "name": "a whole new file is undone",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if change.before is None or change.after is None:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_commit_that_adds_a_whole_file_is_reported"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_commit_that_adds_a_whole_file_is_reported"]
+    },
+    {
+      "name": "--out replaces an existing file",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if out is not None and out.exists():",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_out_never_replaces_a_file"],
+      "expect": ["FAILED tests/test_from_commit.py::test_out_never_replaces_a_file"]
+    },
+    {
+      "name": "a text spec is printed without reading it back",
+      "file": "src/seeitfail/trial.py",
+      "old": "        if _reads_back(text, \".txt\", mutations):",
+      "new": "        if True:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_code_a_text_spec_cannot_hold_is_printed_as_json"],
+      "expect": ["FAILED tests/test_from_commit.py::test_code_a_text_spec_cannot_hold_is_printed_as_json"]
+    },
+    {
+      "name": "a fixed text found twice gets no lines around it",
+      "file": "src/seeitfail/diff.py",
+      "old": "MOST_CONTEXT = 10",
+      "new": "MOST_CONTEXT = 0",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_the_fixed_text_gets_lines_around_it_until_it_appears_once"],
+      "expect": ["FAILED tests/test_from_commit.py::test_the_fixed_text_gets_lines_around_it_until_it_appears_once"]
+    },
+    {
+      "name": "a command that may keep a build is not run again",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "and runners.restore_run_needed(chosen.cmd):",
+      "new": "and False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_command_that_may_keep_a_build_runs_again_on_the_restored_code"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_command_that_may_keep_a_build_runs_again_on_the_restored_code"]
+    },
+    {
+      "name": "a runner it cannot point at single tests is used",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if runner not in _LANGUAGE:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_runner_it_cannot_point_at_single_tests_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_runner_it_cannot_point_at_single_tests_is_refused"]
+    },
+    {
+      "name": "a failure of a test the commit did not touch is expected",
+      "file": "src/seeitfail/trial.py",
+      "old": "        if names and not _named(printed, line, names):",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_only_the_commits_own_tests_are_expected"],
+      "expect": ["FAILED tests/test_from_commit.py::test_only_the_commits_own_tests_are_expected"]
+    },
+    {
+      "name": "the undone file is left undone",
+      "file": "src/seeitfail/run.py",
+      "old": "    with edit.applied(path, original, changed):",
+      "new": "    with edit.applied(path, changed, changed):",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_the_file_is_put_back_byte_for_byte"],
+      "expect": ["FAILED tests/test_from_commit.py::test_the_file_is_put_back_byte_for_byte"]
+    },
+    {
+      "name": "a commit that changes no code is read",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        diff.kind(change.path) == \"code\" and (change.ranges or change.path not in inside)\n        for change in alone",
+      "new": "        True\n        for change in alone",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_commit_that_changes_no_code_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_commit_that_changes_no_code_is_refused"]
+    },
+    {
+      "name": "a name that is no commit is read",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if not sha:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_name_that_is_no_commit_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_name_that_is_no_commit_is_refused"]
+    },
+    {
+      "name": "the first commit is read",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if len(parents) != 1 and not (merges and parents):",
+      "new": "    if len(parents) > 1:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_the_first_commit_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_the_first_commit_is_refused"]
+    },
+    {
+      "name": "tests for two runners are run with one of them",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if len(found) > 1:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_tests_for_two_runners_need_cmd_to_choose"],
+      "expect": ["FAILED tests/test_from_commit.py::test_tests_for_two_runners_need_cmd_to_choose"]
+    },
+    {
+      "name": "tests in two projects are run in one",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if len(folders) > 1:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_tests_in_two_projects_are_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_tests_in_two_projects_are_refused"]
+    },
+    {
+      "name": "test files no runner runs are run anyway",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if not found:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_test_files_no_runner_runs_are_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_test_files_no_runner_runs_are_refused"]
+    },
+    {
+      "name": "test files that hold no tests are run",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not files:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_test_files_that_hold_no_tests_are_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_test_files_that_hold_no_tests_are_refused"]
+    },
+    {
+      "name": "a file deleted since is read",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if current is None:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_file_deleted_since_is_reported"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_file_deleted_since_is_reported"]
+    },
+    {
+      "name": "a fix rewritten since is undone anyway",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if not old or old not in current:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_fix_rewritten_since_is_reported"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_fix_rewritten_since_is_reported"]
+    },
+    {
+      "name": "a fix found twice is undone anyway",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if count != 1:",
+      "new": "        if count == 0:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_fix_found_twice_even_with_its_surroundings_is_reported"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_fix_found_twice_even_with_its_surroundings_is_reported"]
+    },
+    {
+      "name": "changed surroundings are called a fix found twice",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "                \"the code around the fix has changed since the commit\"\n                if count == 0",
+      "new": "                \"the code around the fix has changed since the commit\"\n                if count < 0",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_fix_whose_surroundings_changed_is_reported"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_fix_whose_surroundings_changed_is_reported"]
+    },
+    {
+      "name": "a file that is not UTF-8 is read as code",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if not change.text:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_file_that_is_not_utf8_is_left_alone"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_file_that_is_not_utf8_is_left_alone"]
+    },
+    {
+      "name": "changes a few lines apart are two hunks",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if groups and i1 - groups[-1][1] <= _JOIN:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_changes_a_few_lines_apart_are_one_hunk"],
+      "expect": ["FAILED tests/test_from_commit.py::test_changes_a_few_lines_apart_are_one_hunk"]
+    },
+    {
+      "name": "a test whose name holds the commit's test is expected",
+      "file": "src/seeitfail/trial.py",
+      "old": "        return title in {name.strip() for name in names}",
+      "new": "        return any(name in title for name in names)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_failing_test_is_the_commits_only_by_its_whole_name"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_failing_test_is_the_commits_only_by_its_whole_name"]
+    },
+    {
+      "name": "a test file gone since is run",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    there = [change for change in tests if (root / change.path).is_file()]",
+      "new": "    there = tests",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_test_file_gone_since_is_left_out_and_said"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_test_file_gone_since_is_left_out_and_said"]
+    },
+    {
+      "name": "test files that are all gone are run",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not there:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_test_files_gone_since_are_named"],
+      "expect": ["FAILED tests/test_from_commit.py::test_test_files_gone_since_are_named"]
+    },
+    {
+      "name": "a test renamed since is run",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    return [name for name in names if name in declared]",
+      "new": "    return names",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_test_renamed_since_is_left_out_and_said"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_test_renamed_since_is_left_out_and_said"]
+    },
+    {
+      "name": "tests that are all renamed since become the whole file",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        if found and not left:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_tests_that_are_all_renamed_since_are_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_tests_that_are_all_renamed_since_are_refused"]
+    },
+    {
+      "name": "a Go test moved within its package is gone",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        paths = [(folder / path.name).as_posix() for path in beside]",
+      "new": "        paths = [change.path]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_go_test_moved_within_its_package_is_still_there"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_go_test_moved_within_its_package_is_still_there"]
+    },
+    {
+      "name": "an undone hunk that hangs has five minutes",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not runners.builds(chosen.cmd):\n        timeout",
+      "new": "    if False:\n        timeout",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_an_undone_hunk_that_hangs_is_stopped_soon"],
+      "expect": ["FAILED tests/test_from_commit.py::test_an_undone_hunk_that_hangs_is_stopped_soon"]
+    },
+    {
+      "name": "a Go command that runs no test is trusted",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if not runners.ran_a_test(chosen.cmd, clean.output):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_go_command_that_runs_no_test_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_go_command_that_runs_no_test_is_refused"]
+    },
+    {
+      "name": "the same text is undone twice",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "            if isinstance(item, Hunk) and item in undone:",
+      "new": "            if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_two_places_fixed_alike_that_are_one_now_are_undone_once"],
+      "expect": ["FAILED tests/test_from_commit.py::test_two_places_fixed_alike_that_are_one_now_are_undone_once"]
+    },
+    {
+      "name": "the failures of other tests are not named as such",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        said = others if tried.verdict.failures else",
+      "new": "        said = others if False else",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_failure_in_another_test_is_named"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_failure_in_another_test_is_named"]
+    },
+    {
+      "name": "a table beside the tests counts for no test",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        any_of_them = not left or \"\" in left",
+      "new": "        any_of_them = \"\" in left",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_table_beside_the_tests_makes_any_failure_in_the_file_count"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_table_beside_the_tests_makes_any_failure_in_the_file_count"]
+    },
+    {
+      "name": "a node test file with a name of its own is not run",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    return runner == runners.NODE and bool(touched.tests(path, change.after or \"\", runner))",
+      "new": "    return False",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_node_test_file_may_have_any_name_when_it_declares_a_test"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_node_test_file_may_have_any_name_when_it_declares_a_test"]
+    },
+    {
+      "name": "a hunk that only takes a name away is written",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    if tried.missing and tried.missing <= (_words(hunk.old) ^ _words(hunk.new)) & shared:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_hunk_that_only_takes_a_name_away_is_not_written"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_hunk_that_only_takes_a_name_away_is_not_written"]
+    },
+    {
+      "name": "a name that a test asks for is taken for a helper's",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    shared = _shared(alone) - chosen.asks",
+      "new": "    shared = _shared(alone)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_name_that_a_test_asks_for_itself_is_the_fix"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_name_that_a_test_asks_for_itself_is_the_fix"]
+    },
+    {
+      "name": "a name whose absence was the bug is not guarded",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    return {word for word, count in hunks.items() if count > 1}",
+      "new": "    return set(hunks)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_name_whose_absence_was_the_bug_is_guarded"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_name_whose_absence_was_the_bug_is_guarded"]
+    },
+    {
+      "name": "a name another hunk goes on using is taken for the fix",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "            hunks.update(_words(\"\\n\".join(before[i1:i2] + after[j1:j2])))",
+      "new": "            hunks.update(_words(\"\\n\".join(before[i1:i2])) ^ _words(\"\\n\".join(after[j1:j2])))",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_name_another_hunk_goes_on_using_is_no_fix_of_its_own"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_name_another_hunk_goes_on_using_is_no_fix_of_its_own"]
+    },
+    {
+      "name": "a Rust file's own tests are undone with its code",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    alone = [_code_alone(change) if change.path in inside else change for change in changes]",
+      "new": "    alone = list(changes)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_fix_is_undone_with_the_tests_in_its_own_file_left_alone"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_fix_is_undone_with_the_tests_in_its_own_file_left_alone"]
+    },
+    {
+      "name": "tests in a Rust file of code are not the commit's",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    return not diff.written(change).isdisjoint(rust.test_lines(change.after))",
+      "new": "    return False",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_fix_is_undone_with_the_tests_in_its_own_file_left_alone"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_fix_is_undone_with_the_tests_in_its_own_file_left_alone"]
+    },
+    {
+      "name": "a Rust commit of tests alone is a fix",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        diff.kind(change.path) == \"code\" and (change.ranges or change.path not in inside)",
+      "new": "        diff.kind(change.path) == \"code\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_commit_of_tests_alone_changes_no_code"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_commit_of_tests_alone_changes_no_code"]
+    },
+    {
+      "name": "a Rust file whose tests alone changed goes unsaid",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "            skipped.append(f\"{change.path}: only its tests changed\")\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_file_whose_tests_alone_changed_is_said_beside_the_fix"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_file_whose_tests_alone_changed_is_said_beside_the_fix"]
+    },
+    {
+      "name": "cargo test runs every test of the program",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        selected += [\"--\", *sorted(set(names))]",
+      "new": "        pass",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_test_program_runs_by_its_name_in_its_crate"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_test_program_runs_by_its_name_in_its_crate"]
+    },
+    {
+      "name": "cargo test runs in the root and not in the crate",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "    runners.CARGO: \"Cargo.toml\",\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_test_program_runs_by_its_name_in_its_crate"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_test_program_runs_by_its_name_in_its_crate"]
+    },
+    {
+      "name": "a table in a Rust module has every test of the crate run",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "                left = [f\"{module}::{name}\" for name in left] or [module]",
+      "new": "                left = [f\"{module}::{name}\" for name in left]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_table_beside_the_tests_of_a_rust_module_runs_the_module"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_table_beside_the_tests_of_a_rust_module_runs_the_module"]
+    },
+    {
+      "name": "a Flutter package's tests run with dart test",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        return runners.FLUTTER if _FLUTTER_PACKAGE.search(text) else runners.DART",
+      "new": "        return runners.DART",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_dart_tests_run_by_file_with_the_program_of_their_package"],
+      "expect": ["FAILED tests/test_from_commit.py::test_dart_tests_run_by_file_with_the_program_of_their_package"]
+    },
+    {
+      "name": "dart test picks a reporter that marks no failing test",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        runners.DART: (\"dart\", \"test\", \"-r\", \"expanded\"),",
+      "new": "        runners.DART: (\"dart\", \"test\"),",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_dart_tests_run_by_file_with_the_program_of_their_package"],
+      "expect": ["FAILED tests/test_from_commit.py::test_dart_tests_run_by_file_with_the_program_of_their_package"]
+    },
+    {
+      "name": "a helper beside the Dart tests is run as one",
+      "file": "src/seeitfail/from_commit.py",
+      "old": "        return name.endswith(\"_test.dart\")\n",
+      "new": "        return True\n",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_dart_tests_run_by_file_with_the_program_of_their_package"],
+      "expect": ["FAILED tests/test_from_commit.py::test_dart_tests_run_by_file_with_the_program_of_their_package"]
+    }
+  ]
+}

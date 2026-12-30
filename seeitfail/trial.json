@@ -1,0 +1,101 @@
+{
+  "about": "Trying a break that is in no spec yet: the failures it expects are the ones its run printed, word for word.",
+  "mutations": [
+    {
+      "name": "what changes from run to run is expected",
+      "file": "src/seeitfail/trial.py",
+      "old": "    line = changing.sub(\"\", line.strip(), count=1) if changing else line",
+      "new": "    line = line.strip()",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_trial.py::test_a_failure_is_expected_without_what_changes_from_run_to_run"],
+      "expect": ["FAILED tests/test_trial.py::test_a_failure_is_expected_without_what_changes_from_run_to_run"]
+    },
+    {
+      "name": "a text the output does not show is expected",
+      "file": "src/seeitfail/trial.py",
+      "old": "if text and text in output))",
+      "new": "if text))",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_trial.py::test_a_text_the_output_does_not_show_word_for_word_is_not_expected"],
+      "expect": ["FAILED tests/test_trial.py::test_a_text_the_output_does_not_show_word_for_word_is_not_expected"]
+    },
+    {
+      "name": "node's failure marker is left out",
+      "file": "src/seeitfail/trial.py",
+      "old": "        texts |= {mark[1], text[mark.end() :]} if mark else {text}",
+      "new": "        texts |= {text[mark.end() :]} if mark else {text}",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_trial.py::test_a_failure_is_expected_without_what_changes_from_run_to_run"],
+      "expect": ["FAILED tests/test_trial.py::test_a_failure_is_expected_without_what_changes_from_run_to_run"]
+    },
+    {
+      "name": "a name only the report shows is expected",
+      "file": "src/seeitfail/trial.py",
+      "old": "{name for name in verdict.failures if name in output}",
+      "new": "set(verdict.failures)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_trial.py::test_failures_read_from_reports_are_expected_by_the_names_the_output_shows"],
+      "expect": ["FAILED tests/test_trial.py::test_failures_read_from_reports_are_expected_by_the_names_the_output_shows"]
+    },
+    {
+      "name": "a broken build behind a command it does not know is a failing test",
+      "file": "src/seeitfail/trial.py",
+      "old": "runners.compile_error(runner, output) if runner else runners.any_compile_error(output)",
+      "new": "runners.compile_error(runner, output)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_trial.py::test_code_that_does_not_compile_is_told_from_a_failing_test"],
+      "expect": ["FAILED tests/test_trial.py::test_code_that_does_not_compile_is_told_from_a_failing_test"]
+    },
+    {
+      "name": "a Jest title that holds another's is the commit's",
+      "file": "src/seeitfail/trial.py",
+      "old": "        return any(text.endswith(f\" \\u203a {name.strip()}\") for name in names)",
+      "new": "        return any(name in text for name in names)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_failing_test_is_the_commits_only_by_its_whole_name"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_failing_test_is_the_commits_only_by_its_whole_name"]
+    },
+    {
+      "name": "a Vitest title that holds another's is the commit's",
+      "file": "src/seeitfail/trial.py",
+      "old": "        return any(text.endswith(f\" > {name.strip()}\") for name in names)",
+      "new": "        return any(name in text for name in names)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_failing_test_is_the_commits_only_by_its_whole_name"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_failing_test_is_the_commits_only_by_its_whole_name"]
+    },
+    {
+      "name": "a title that holds a > is read from its last one",
+      "file": "src/seeitfail/trial.py",
+      "old": "        return any(text.endswith(f\" > {name.strip()}\") for name in names)",
+      "new": "        return text.rpartition(\" > \")[2] in names",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_title_that_holds_what_a_runner_joins_names_with_is_still_found"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_title_that_holds_what_a_runner_joins_names_with_is_still_found"]
+    },
+    {
+      "name": "the backslash node puts before a # is part of the title",
+      "file": "src/seeitfail/trial.py",
+      "old": "        title = re.sub(r\"\\\\([\\\\#])\", r\"\\1\", _NODE_MARK.sub(\"\", text))",
+      "new": "        title = _NODE_MARK.sub(\"\", text)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_title_that_holds_what_a_runner_joins_names_with_is_still_found"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_title_that_holds_what_a_runner_joins_names_with_is_still_found"]
+    },
+    {
+      "name": "a Rust test whose name only holds the commit's counts",
+      "file": "src/seeitfail/trial.py",
+      "old": "        return any(f\"{path}::\".startswith(f\"{name}::\") for name in names)",
+      "new": "        return any(name in path for name in names)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_rust_test_is_the_commits_by_its_path_its_module_or_its_cases"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_rust_test_is_the_commits_by_its_path_its_module_or_its_cases"]
+    },
+    {
+      "name": "a Dart test whose name only holds the commit's counts",
+      "file": "src/seeitfail/trial.py",
+      "old": "        return any(f\" {title}\".endswith(f\" {name.strip()}\") for name in names)",
+      "new": "        return any(name in title for name in names)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_dart_test_is_the_commits_by_the_end_of_the_name_printed"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_dart_test_is_the_commits_by_the_end_of_the_name_printed"]
+    },
+    {
+      "name": "flutter's variant of a test is another test",
+      "file": "src/seeitfail/trial.py",
+      "old": "        title = _VARIANT.sub(\"\", _CLOCK.sub(\"\", text).removesuffix(\" [E]\"))",
+      "new": "        title = _CLOCK.sub(\"\", text).removesuffix(\" [E]\")",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_dart_test_is_the_commits_by_the_end_of_the_name_printed"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_dart_test_is_the_commits_by_the_end_of_the_name_printed"]
+    }
+  ]
+}

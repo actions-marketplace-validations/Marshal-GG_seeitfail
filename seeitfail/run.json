@@ -88,6 +88,14 @@
       "new": "    if proc.returncode in _NOT_FOUND_CODES or any(text in output for text in _NOT_FOUND_TEXT):",
       "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_run.py"],
       "expect": ["FAILED tests/test_run.py::test_a_run_that_mentions_a_missing_command_is_judged_on_its_own_failure"]
+    },
+    {
+      "name": "a failure after the file was changed is said to have stopped the change",
+      "file": "src/seeitfail/run.py",
+      "old": "        if written:\n            raise",
+      "new": "        if False:\n            raise",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_run.py::test_what_fails_after_the_file_was_changed_is_not_called_unchangeable"],
+      "expect": ["FAILED tests/test_run.py::test_what_fails_after_the_file_was_changed_is_not_called_unchangeable"]
     }
   ]
 }

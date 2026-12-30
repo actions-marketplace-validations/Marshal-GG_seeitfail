@@ -342,6 +342,30 @@ def test_cargo_stale_names_check_unit_and_integration_tests(tmp_path):
     assert runners.cargo_stale_names(mutation(cmd="pytest -q"), tmp_path) == []
 
 
+def test_a_cargo_test_with_cases_an_attribute_or_a_property_is_found(tmp_path):
+    _cargo_package(tmp_path)
+    (tmp_path / "crate" / "tests" / "more.rs").write_text(
+        "#[rstest]\n#[case(1)]\nfn caps(a: u32) {}\n\n"
+        "#[tokio::test]\nasync fn waits() {}\n\n"
+        "quickcheck! {\n    fn holds(a: u32) -> bool { true }\n}\n",
+        encoding="utf-8",
+    )
+
+    found = [f"test {name} ... FAILED" for name in ("caps::case_1", "waits", "holds")]
+    assert runners.cargo_stale_names(_cargo(*found), tmp_path) == []
+
+
+def test_a_crate_whose_macro_makes_up_test_names_is_not_judged(tmp_path):
+    _cargo_package(tmp_path)
+    (tmp_path / "crate" / "tests" / "more.rs").write_text(
+        "macro_rules! check {\n    ($name:ident) => {\n        #[test]\n        fn $name() {}\n"
+        "    };\n}\ncheck!(caps);\n",
+        encoding="utf-8",
+    )
+
+    assert runners.cargo_stale_names(_cargo("test caps ... FAILED"), tmp_path) == []
+
+
 def test_check_finds_a_cargo_test_name_that_is_gone(tmp_path):
     _cargo_package(tmp_path)
     stale = _cargo("test tests::renamed_refund ... FAILED")
@@ -835,7 +859,7 @@ def test_timed_expects_only_reports_duration_shapes():
         "version (1.2)",
         "retry after 3 attempts",
     )
-    timed = ("case (12s)", "case [1.25 ms]", "case after 2 seconds.")
+    timed = ("case (12s)", "case [1.25 ms]", "case after 2 seconds.", "✖ caps (1.234ms)")
     found = runners.timed_expects(mutation(expect=stable + timed))
     assert len(found) == len(timed)
     assert all(text in problem for text, problem in zip(timed, found, strict=True))

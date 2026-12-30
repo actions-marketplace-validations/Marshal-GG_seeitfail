@@ -256,8 +256,8 @@
     {
       "name": "check never colours its output",
       "file": "src/seeitfail/cli.py",
-      "old": "    paint = colour.for_stream(sys.stdout)\n    several = len(specs) > 1\n    total = stale = 0",
-      "new": "    paint = colour.Palette(on=False)\n    several = len(specs) > 1\n    total = stale = 0",
+      "old": "    paint = colour.for_stream(sys.stdout)\n    several = len(specs) > 1\n    total = stale = offered = 0",
+      "new": "    paint = colour.Palette(on=False)\n    several = len(specs) > 1\n    total = stale = offered = 0",
       "cmd": [
         "python",
         "-m",

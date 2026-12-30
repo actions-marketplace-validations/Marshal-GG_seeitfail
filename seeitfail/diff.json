@@ -1,0 +1,93 @@
+{
+  "about": "Reading a change from git: its own lines and no others, where they are now.",
+  "mutations": [
+    {
+      "name": "a file git does not track yet is not seen",
+      "file": "src/seeitfail/diff.py",
+      "old": "        if path and not path.endswith(\"/\"):",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_file_git_does_not_track_yet_is_new_and_an_ignored_one_is_not_seen"],
+      "expect": ["FAILED tests/test_diff.py::test_a_file_git_does_not_track_yet_is_new_and_an_ignored_one_is_not_seen"]
+    },
+    {
+      "name": "what the other branch did since counts too",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if name is not None:\n",
+      "new": "    if False:\n",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_change_since_a_branch_leaves_out_what_that_branch_did_since"],
+      "expect": ["FAILED tests/test_diff.py::test_a_change_since_a_branch_leaves_out_what_that_branch_did_since"]
+    },
+    {
+      "name": "a name that is no commit is compared with",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if not start:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_name_that_is_no_commit_is_refused"],
+      "expect": ["FAILED tests/test_diff.py::test_a_name_that_is_no_commit_is_refused"]
+    },
+    {
+      "name": "a renamed file is new from end to end",
+      "file": "src/seeitfail/diff.py",
+      "old": "    finding = \"-M\" if renames else \"--no-renames\"",
+      "new": "    finding = \"--no-renames\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_renamed_file_wrote_only_the_lines_that_changed_in_it"],
+      "expect": ["FAILED tests/test_diff.py::test_a_renamed_file_wrote_only_the_lines_that_changed_in_it"]
+    },
+    {
+      "name": "a line changed since is still the commit's",
+      "file": "src/seeitfail/diff.py",
+      "old": "            if i1 <= line < i2:",
+      "new": "            if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_commits_lines_are_found_where_they_are_now"],
+      "expect": ["FAILED tests/test_diff.py::test_a_commits_lines_are_found_where_they_are_now"]
+    },
+    {
+      "name": "a line is looked for where the commit left it",
+      "file": "src/seeitfail/diff.py",
+      "old": "                moved += (j2 - j1) - (i2 - i1)",
+      "new": "                moved += 0",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_commits_lines_are_found_where_they_are_now"],
+      "expect": ["FAILED tests/test_diff.py::test_a_commits_lines_are_found_where_they_are_now"]
+    },
+    {
+      "name": "git's own settings join ranges that are apart",
+      "file": "src/seeitfail/diff.py",
+      "old": " \"--inter-hunk-context=0\",",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_settings_of_git_do_not_change_what_is_read"],
+      "expect": ["FAILED tests/test_diff.py::test_settings_of_git_do_not_change_what_is_read"]
+    },
+    {
+      "name": "a path is read as a pattern",
+      "file": "src/seeitfail/diff.py",
+      "old": "\"--literal-pathspecs\", ",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_path_is_a_name_and_no_pattern"],
+      "expect": ["FAILED tests/test_diff.py::test_a_path_is_a_name_and_no_pattern"]
+    },
+    {
+      "name": "what sets a project up is undone as code",
+      "file": "src/seeitfail/diff.py",
+      "old": "        return \"setup\"",
+      "new": "        return \"code\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_what_sets_the_project_up_is_not_undone"],
+      "expect": ["FAILED tests/test_from_commit.py::test_what_sets_the_project_up_is_not_undone"]
+    },
+    {
+      "name": "any file named config is setup",
+      "file": "src/seeitfail/diff.py",
+      "old": "    rf\"|(?:{_TOOLS})(?:",
+      "new": "    rf\"|.+(?:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_config_file_is_setup_only_by_a_known_tools_name"],
+      "expect": ["FAILED tests/test_diff.py::test_a_config_file_is_setup_only_by_a_known_tools_name"]
+    },
+    {
+      "name": "src/refunds/tests.rs is code",
+      "file": "src/seeitfail/diff.py",
+      "old": "|(?:.+_)?tests\\.rs|",
+      "new": "|",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_diff.py::test_a_rust_file_named_as_tests_holds_no_code"],
+      "expect": ["FAILED tests/test_diff.py::test_a_rust_file_named_as_tests_holds_no_code"]
+    }
+  ]
+}

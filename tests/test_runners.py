@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 
 import pytest
 
-from seeitfail import runners
+from seeitfail import process, runners, trial
+
+from support import mutation
 
 
 @pytest.mark.parametrize(
@@ -112,6 +115,189 @@ def test_the_lines_that_report_a_failing_test():
     assert len(runners.failing_tests("", output)) == 4
 
 
+def _go_event(output: str) -> str:
+    return json.dumps({"Action": "output", "Package": "shop", "Output": output + "\n"}) + "\n"
+
+
+def test_go_test_is_read_through_its_json_events():
+    failed = '{"Action":"start","Package":"shop"}\n' + "".join(
+        _go_event(line) for line in ("=== RUN   TestCap", "--- FAIL: TestCap (0.00s)", "FAIL")
+    )
+
+    assert runners.failing_tests(runners.GO, failed) == ["--- FAIL: TestCap (0.00s)"]
+    assert trial.expected(runners.GO, failed, ["TestCap"]) == ("--- FAIL: TestCap",)
+    # A line that only looks like an event is kept as it is.
+    assert runners.failing_tests(runners.GO, "{x}\n--- FAIL: TestCap (0.00s)\n")
+
+
+@pytest.mark.parametrize(
+    ("output", "ran"),
+    [
+        ("ok  \tshop\t0.002s\n", True),
+        ("ok  \tshop\t(cached)\n", True),
+        ("ok  \tshop\t0.002s [no tests to run]\n", False),
+        ("?   \tshop\t[no test files]\n", False),
+        (_go_event("=== RUN   TestCap") + _go_event("ok  \tshop\t0.002s"), True),
+        (_go_event("ok  \tshop\t0.002s"), False),
+    ],
+    ids=["passed", "cached", "none", "no-files", "json", "json-none"],
+)
+def test_whether_go_test_ran_any_test(output, ran):
+    assert runners.go_ran_a_test(output) == ran
+
+
+def test_a_failing_subtest_of_pytest_is_a_failing_test(tmp_path):
+    lines = [
+        "SUBFAILED(rolled=False) tests/test_x.py::TestX::test_seek - assert 7 == 3",
+        "SUBFAILED[two words] (i=1) tests/test_x.py::TestX::test_seek - assert 7 == 3",
+        "SUBFAIL tests/test_x.py::TestX::test_seek - assert 7 == 3",
+    ]
+    output = "\n".join([*lines, "SUBFAILURES are listed above", "2 failed in 0.1s"])
+
+    assert runners.failing_tests(runners.PYTEST, output) == lines
+
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_x.py").write_text("class TestX:\n    def test_read(self): ...\n")
+    stale = mutation(cmd=("pytest",), expect=(lines[0].partition(" - ")[0],))
+    assert runners.pytest_stale_names(stale, tmp_path) == [
+        'no test or class is named "test_seek" in tests/test_x.py'
+    ]
+
+
+def _ended(output: str, problem: str = "") -> process.Outcome:
+    return process.Outcome(None if problem else 1, output, 0.1, problem)
+
+
+@pytest.mark.parametrize(
+    ("cmd", "output", "said"),
+    [
+        (
+            "npx jest a.test.js",
+            "  ● refund \u203a caps\n\n  ● refund \u203a part\n\n  ● refund \u203a caps\n\n"
+            "Ran all test suites matching /a.test.js/i.\n",
+            "refund \u203a caps and 1 more",
+        ),
+        (
+            "node --test a.test.js",
+            "not ok 1 - caps\n# tests 1\n# duration_ms 224.569157\n",
+            "caps",
+        ),
+        (
+            "npx vitest run a.test.ts",
+            " FAIL  a.test.ts > refund > caps\nError: no\n⎯⎯⎯[1/1]⎯\n",
+            "a.test.ts > refund > caps",
+        ),
+        (
+            "npx vitest run a.test.ts",
+            " FAIL  a.test.ts [ a.test.ts ]\nReferenceError: x is not defined\n⎯⎯⎯[1/1]⎯\n",
+            "ReferenceError: x is not defined",
+        ),
+        (
+            "node --test a.test.js",
+            "TAP version 13\n# error: unknown option\nnot ok 1 - a.test.js\n  ---\n"
+            "  error: 'test failed'\n  ...\n# duration_ms 141.607616\n",
+            "error: unknown option",
+        ),
+        (
+            "node --test a.test.js",
+            "TAP version 13\nnot ok 1 - a.test.js\n  ---\n  error: 'test failed'\n  ...\n"
+            "# duration_ms 141.607616\n",
+            "a.test.js ended before its tests did",
+        ),
+        ("make test", "building\nmake: *** [test] Error 2\n", "make: *** [test] Error 2"),
+    ],
+    ids=[
+        "jest",
+        "node",
+        "vitest",
+        "an-error-before-the-tests",
+        "a-node-file-that-stopped",
+        "a-node-file-that-stopped-in-silence",
+        "neither",
+    ],
+)
+def test_a_failed_run_says_which_tests_failed_or_its_error(cmd, output, said):
+    assert runners.why(cmd, _ended(output)) == said
+
+
+PYTEST_NAME = "E       NameError: name 'cap' is not defined\n"
+FAILED = "FAILED tests/test_x.py::test_{} - x\n"
+
+
+@pytest.mark.parametrize(
+    ("runner", "output", "names"),
+    [
+        (runners.PYTEST, PYTEST_NAME + FAILED.format("a"), {"cap"}),
+        (
+            runners.PYTEST,
+            "E   AttributeError: 'Fee' object has no attribute '_late'\n" + FAILED.format("a"),
+            {"_late"},
+        ),
+        # A second test failed on a plain assert, whose line holds no error's name.
+        (
+            runners.PYTEST,
+            PYTEST_NAME + "E       assert 1 == 2\n" + FAILED.format("a") + FAILED.format("b"),
+            set(),
+        ),
+        (
+            runners.PYTEST,
+            PYTEST_NAME + "E       ValueError: no\n" + FAILED.format("a") + FAILED.format("b"),
+            set(),
+        ),
+        (
+            runners.VITEST,
+            " FAIL  a.test.ts > a\n FAIL  a.test.ts > b\nReferenceError: cap is not defined\n",
+            {"cap"},
+        ),
+        (runners.JEST, "  ● caps\n\n    TypeError: refunds.cap is not a function\n", {"cap"}),
+        (
+            runners.NODE,
+            "    not ok 1 - caps\n      error: 'cap is not defined'\n"
+            "not ok 1 - refunds\n  error: '1 subtest failed'\n",
+            {"cap"},
+        ),
+        (
+            runners.NODE,
+            "not ok 1 - caps\n  error: 'cap is not defined'\n"
+            "not ok 2 - part\n  error: |-\n    Expected values to be equal\n",
+            set(),
+        ),
+        (runners.JEST, "  ● caps\n\n    expect(received).toBe(expected)\n", set()),
+    ],
+    ids=[
+        "a-name",
+        "an-attribute",
+        "and-an-assert",
+        "and-another-error",
+        "vitest-once-for-all",
+        "jest-a-function",
+        "node",
+        "node-and-a-value",
+        "no-error",
+    ],
+)
+def test_the_names_a_failing_run_says_are_not_there(runner, output, names):
+    assert runners.missing_names(runner, output) == names
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows ends a program without a signal")
+def test_a_run_that_was_killed_says_so():
+    assert process.Outcome(-9, "", 0.1).signal == "SIGKILL"
+    assert runners.why("dart test", process.Outcome(-6, "", 0.1)) == "killed by SIGABRT"
+
+
+def test_a_killed_run_is_told_by_the_signal_and_not_by_what_it_printed(monkeypatch):
+    # Windows has no signals to read, so the one that ended the run is given.
+    monkeypatch.setattr(process.Outcome, "signal", "SIGKILL")
+    killed = process.Outcome(1, "Error: seen before\n", 0.1)
+
+    assert runners.why("dart test", killed) == "killed by SIGKILL, as when memory runs out"
+
+
+def test_a_run_that_was_stopped_says_so():
+    assert runners.why("pytest", _ended("FAILED a.py::b", "still running")) == "still running"
+
+
 def test_junit_reports_are_read_whatever_the_order_of_their_attributes(tmp_path):
     since = time.time() - 1
     (tmp_path / "a").mkdir()
@@ -148,6 +334,7 @@ def test_junit_reports_written_before_the_run_are_not_read(tmp_path):
         (runners.GO, "FAIL\texample.com/pkg [build failed]", True),
         (runners.GO, "--- FAIL: TestX (0.00s)", False),
         (runners.PYTEST, "_____ ERROR collecting tests/test_x.py _____", True),
+        (runners.PYTEST, "ImportError while loading conftest '/a/conftest.py'.\nE   X", True),
         (runners.PYTEST, "FAILED tests/test_x.py::test_y", False),
         (runners.JEST, "  ● Test suite failed to run\n\n    SyntaxError: Unexpected token", True),
         (runners.JEST, "  ● refund \u203a needs approval", False),
@@ -157,6 +344,17 @@ def test_junit_reports_written_before_the_run_are_not_read(tmp_path):
             True,
         ),
         (runners.VITEST, " FAIL  refunds.spec.mjs > refund > needs approval", False),
+        (
+            runners.VITEST,
+            " FAIL  |web| a.test.ts [ a.test.ts ]\nError: Transform failed with 1 error:",
+            True,
+        ),
+        (
+            # The code a test checks may be a parser, which failed to read its input.
+            runners.VITEST,
+            " FAIL  parse.test.ts > parse > reads an import\nSyntaxError: Unexpected token",
+            False,
+        ),
         (
             runners.CARGO,
             "error[E0277]: cannot add `&str` to `u32`\n"
@@ -195,6 +393,31 @@ def test_junit_reports_written_before_the_run_are_not_read(tmp_path):
             "XCTAssertEqual failed",
             False,
         ),
+        (
+            runners.NODE,
+            "# SyntaxError: Unexpected token '{'\n#     at compileSourceTextModule\n"
+            "# Node.js v22.24.0\n# Subtest: refunds.test.mjs\nnot ok 1 - refunds.test.mjs",
+            True,
+        ),
+        (
+            runners.NODE,
+            "RefundError: at import\n\nNode.js v22.24.0\n✖ refunds.test.mjs (282.0622ms)",
+            True,
+        ),
+        (runners.NODE, "not ok 1 - a refund needs approval", False),
+        (
+            runners.DART,
+            '00:00 +0 -1: loading test/refunds_test.dart [E]\n  Failed to load "test/refunds_test'
+            ".dart\":\n  lib/refunds.dart:16:10: Error: A value of type 'Null' can't be returned",
+            True,
+        ),
+        (
+            runners.FLUTTER,
+            '00:01 +0 -1: loading /shop/test/refunds_test.dart [E]\n  Failed to load "/shop/test'
+            '/refunds_test.dart": Compilation failed',
+            True,
+        ),
+        (runners.DART, "00:00 +0 -1: a refund needs approval [E]", False),
         ("", "[build failed]", False),
     ],
     ids=[
@@ -204,11 +427,14 @@ def test_junit_reports_written_before_the_run_are_not_read(tmp_path):
         "go-build-failed",
         "go-test-failed",
         "pytest-collection-error",
+        "pytest-conftest-error",
         "pytest-test-failed",
         "jest-suite-failed",
         "jest-test-failed",
         "vitest-syntax-error",
         "vitest-test-failed",
+        "vitest-transform-error",
+        "vitest-test-printed-a-syntax-error",
         "cargo-compile-error",
         "cargo-test-failed",
         "rspec-load-error",
@@ -220,11 +446,41 @@ def test_junit_reports_written_before_the_run_are_not_read(tmp_path):
         "swift-compile-driver-error",
         "swift-compiler-command-error",
         "swift-test-assertion-failure",
+        "node-syntax-error",
+        "node-stopped-at-import",
+        "node-test-failed",
+        "dart-load-error",
+        "flutter-load-error",
+        "dart-test-failed",
         "unknown-runner",
     ],
 )
 def test_a_compile_error_is_told_apart_from_a_failing_test(runner, output, expected):
     assert runners.compile_error(runner, output) is expected
+
+
+def test_a_runner_that_builds_first_is_told_from_one_that_does_not():
+    assert runners.builds("go test ./...") and runners.builds(["cargo", "test"])
+    assert not runners.builds("pytest tests") and not runners.builds("make test")
+
+
+def test_a_command_it_does_not_know_may_hold_any_runners_compile_error():
+    assert runners.any_compile_error("go: building\nFAIL\texample.com/shop [build failed]\n")
+    assert not runners.any_compile_error("--- FAIL: TestCapped (0.00s)\nmake: *** [test] Error 1")
+
+
+def test_a_test_file_that_stopped_before_its_tests_is_no_failing_test():
+    node = (
+        "✖ caps the payment (0.4ms)\nnot ok 2 - reads refunds.mjs\n"
+        "not ok 1 - refunds.test.mjs\n✖ web/refunds.spec.ts (267.6419ms)\n✖ failing tests:\n"
+    )
+    assert runners.failing_tests(runners.NODE, node) == [
+        "✖ caps the payment (0.4ms)",
+        "not ok 2 - reads refunds.mjs",
+    ]
+    dart = "00:00 +0 -1: loading test/refunds_test.dart [E]\n00:01 +0 -2: caps the payment [E]\n"
+    for runner in (runners.DART, runners.FLUTTER):
+        assert runners.failing_tests(runner, dart) == ["00:01 +0 -2: caps the payment [E]"]
 
 
 def test_expected_texts_and_failure_markers():

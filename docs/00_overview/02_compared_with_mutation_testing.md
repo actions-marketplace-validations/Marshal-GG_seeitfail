@@ -9,7 +9,8 @@ seeitfail does a different, narrower job. The two work well together.
 
 | You want to | Use |
 |---|---|
-| Find weak tests you did not know about | A mutation testing tool. seeitfail only checks the changes you write down. |
+| Find weak tests anywhere in a project | A mutation testing tool. seeitfail looks where you point it. |
+| Find weak tests in the code you just changed | seeitfail. [`seeitfail suggest`](../01_guide/09_weak_tests_in_a_change.md) breaks the lines you changed and lists what no test notices, in any of the languages it reads. |
 | Get one score for the whole test suite | A mutation testing tool. seeitfail gives one verdict per mutation. |
 | Prove that a specific guard is tested, and keep that proof | seeitfail. A generated change may not be the one you care about, and has no lasting name. |
 | Know that the right test caught it | seeitfail. It names the test that must fail, and a different failure reads WRONG REASON. |
@@ -19,7 +20,9 @@ seeitfail does a different, narrower job. The two work well together.
 
 ## What seeitfail costs
 
-- **You write each mutation.** Generated tools need no writing.
+- **You write each mutation you keep**, or have it written for you:
+  `seeitfail from-commit` writes them from a bug fix, and `seeitfail suggest`
+  from a change. Generated tools need no writing.
 - **Mutations follow the code.** A mutation matches exact text, so changing
   that text makes it stale. `seeitfail check` finds stale mutations in
   seconds, and `seeitfail find` lists the ones a change will affect.

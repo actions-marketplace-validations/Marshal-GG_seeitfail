@@ -4,10 +4,51 @@ Versions are YEAR.MONTH.PATCH: see [Releasing](docs/05_infrastructure/runbooks/0
 
 ## Unreleased
 
+## 2026.12.7 (2026-12-29)
+
 - A skill for coding agents, in `plugin/skills/seeitfail`: it teaches an
   agent to prove each test it writes can fail, by writing a spec, running it
   and reporting the verdict. The repository is also a Claude Code plugin, and
   `npx skills add Marshal-GG/seeitfail` installs the skill for other agents.
+- `seeitfail from-commit SHA` writes the spec that keeps a bug fix guarded:
+  it undoes each code hunk of the commit, runs the tests the commit added or
+  changed, and prints a mutation for each hunk a test noticed, for you to
+  review. Hunks no test noticed are listed, not written. It reads tests for
+  pytest, go test, cargo test, dart test, flutter test, Jest, Vitest and
+  node --test.
+- `check` also reports an `expect` that holds a duration in milliseconds,
+  such as `(1.234ms)` on a node --test line.
+- `seeitfail restore` puts back the files a run killed outright (`kill -9`,
+  a crash, a power cut) left changed, from the copies it keeps in the temp
+  folder. A file that has changed since the run wrote it is refused, not
+  overwritten. `seeitfail run` warns at its start when such copies are
+  waiting.
+- When a mutation's old text has moved, `check` offers the mutation as it
+  would fit the code now: the closest match in the file, with the new text
+  changed the same way. Nothing is offered when the match is not close, when
+  two places match about as well, or when the code changed where the mutation
+  edits it. `check --fix` writes the offers into their specs, changing nothing
+  else; each is unproved until it runs.
+- `seeitfail suggest` finds weak tests in the code you change: it breaks the
+  lines you changed, one small edit at a time, runs your tests against each,
+  and lists the edits no test noticed, for you to judge. It reads what you have
+  not committed yet, a commit, or everything since a branch, in 14 languages.
+  The edits a test caught can be kept as a spec.
+- A test file that stops before its tests run, on a syntax error for instance,
+  is reported as a compile error, not a failing test, for node --test, flutter
+  test and dart test too.
+- Ctrl+C pressed several times in a row no longer leaves a file broken. The
+  first stops the run; the others wait until the file is back.
+- A `conftest.py` that does not load is reported as a compile error for pytest.
+- `check` knows more of Rust's tests: those of `#[tokio::test]`, `#[rstest]`
+  and the like, those in `quickcheck!`, and one that runs for several cases.
+  It no longer judges names in a crate whose own macro writes the tests.
+- `seeitfail run` reports a file it cannot write as SKIP and goes on.
+- A CAUGHT names the pytest subtest that failed, from its `SUBFAILED` line. It
+  used to name nothing.
+- When a command fails without the mutation, the reason names the tests that
+  failed or the first error, not the last line of the output. On Linux and
+  macOS it also says when the command was killed.
 
 ## 2026.12.6 (2026-12-21)
 

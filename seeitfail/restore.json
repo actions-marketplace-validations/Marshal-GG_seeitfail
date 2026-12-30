@@ -1,0 +1,527 @@
+{
+  "about": "Putting back the files a killed run left changed, from the copies it kept.",
+  "mutations": [
+    {
+      "name": "the file is changed before its record is written",
+      "file": "src/seeitfail/edit.py",
+      "old": "    try:\n        held = _write_record(record, path, original, changed)",
+      "new": "    path.write_bytes(changed)\n    try:\n        held = _write_record(record, path, original, changed)",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_edit.py::test_a_record_says_which_file_and_what_was_written_before_the_file_changes"
+      ],
+      "expect": [
+        "FAILED tests/test_edit.py::test_a_record_says_which_file_and_what_was_written_before_the_file_changes"
+      ]
+    },
+    {
+      "name": "the record names the original as what was written",
+      "file": "src/seeitfail/edit.py",
+      "old": "        \"written\": digest(changed),",
+      "new": "        \"written\": digest(original),",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_edit.py::test_a_record_says_which_file_and_what_was_written_before_the_file_changes"
+      ],
+      "expect": [
+        "FAILED tests/test_edit.py::test_a_record_says_which_file_and_what_was_written_before_the_file_changes"
+      ]
+    },
+    {
+      "name": "the record is not locked while the file is changed",
+      "file": "src/seeitfail/edit.py",
+      "old": "        if not lock(handle):",
+      "new": "        if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_edit.py::test_a_record_is_held_while_the_file_is_changed"
+      ],
+      "expect": [
+        "FAILED tests/test_edit.py::test_a_record_is_held_while_the_file_is_changed"
+      ]
+    },
+    {
+      "name": "the copy and its record are not made to reach the disk",
+      "file": "src/seeitfail/edit.py",
+      "old": "    os.fsync(handle.fileno())",
+      "new": "    pass",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_edit.py::test_the_copy_and_its_record_reach_the_disk_before_the_file_changes"
+      ],
+      "expect": [
+        "FAILED tests/test_edit.py::test_the_copy_and_its_record_reach_the_disk_before_the_file_changes"
+      ]
+    },
+    {
+      "name": "the record outlives a file that is back",
+      "file": "src/seeitfail/edit.py",
+      "old": "        held.close()\n        record.unlink()",
+      "new": "        held.close()",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_edit.py::test_the_copy_is_removed_once_the_file_is_back"
+      ],
+      "expect": [
+        "FAILED tests/test_edit.py::test_the_copy_is_removed_once_the_file_is_back"
+      ]
+    },
+    {
+      "name": "the record is removed when the file could not be put back",
+      "file": "src/seeitfail/edit.py",
+      "old": "            held.close()\n            raise RestoreError(",
+      "new": "            held.close()\n            record.unlink()\n            raise RestoreError(",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_edit.py::test_a_file_something_else_saved_during_the_run_is_left_as_it_is"
+      ],
+      "expect": [
+        "FAILED tests/test_edit.py::test_a_file_something_else_saved_during_the_run_is_left_as_it_is"
+      ]
+    },
+    {
+      "name": "restore writes the original with other line breaks",
+      "file": "src/seeitfail/restore.py",
+      "old": "        path.write_bytes(original)",
+      "new": "        path.write_bytes(original.replace(b\"\\r\\n\", b\"\\n\"))",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_a_killed_run_left_broken_is_put_back_byte_for_byte"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_a_killed_run_left_broken_is_put_back_byte_for_byte"
+      ]
+    },
+    {
+      "name": "restore leaves the copy and record of a file it put back",
+      "file": "src/seeitfail/restore.py",
+      "old": "        edit.copy_of(record).unlink(missing_ok=True)\n        record.unlink(missing_ok=True)",
+      "new": "        pass",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_a_killed_run_left_broken_is_put_back_byte_for_byte"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_a_killed_run_left_broken_is_put_back_byte_for_byte"
+      ]
+    },
+    {
+      "name": "a file changed after the kill is overwritten",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if edit.digest(now) != record.written:",
+      "new": "    if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_changed_after_the_kill_is_refused_not_overwritten"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_changed_after_the_kill_is_refused_not_overwritten"
+      ]
+    },
+    {
+      "name": "a file that is gone is not reported",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if now is None:",
+      "new": "    if now is None and False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_that_is_gone_is_reported_and_its_copy_kept"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_that_is_gone_is_reported_and_its_copy_kept"
+      ]
+    },
+    {
+      "name": "a record that is not JSON stops restore",
+      "file": "src/seeitfail/restore.py",
+      "old": "    except ValueError as exc:",
+      "new": "    except KeyError as exc:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_record_that_cannot_be_read_is_reported_and_nothing_changes"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_record_that_cannot_be_read_is_reported_and_nothing_changes"
+      ]
+    },
+    {
+      "name": "a record without what was written is used",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if not all(isinstance(field, str) and field for field in fields):",
+      "new": "    if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_record_without_its_file_or_contents_is_not_guessed"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_record_without_its_file_or_contents_is_not_guessed"
+      ]
+    },
+    {
+      "name": "a record from another format is read",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if not isinstance(data, dict) or data.get(\"seeitfail\") != edit.RECORD_FORMAT:",
+      "new": "    if not isinstance(data, dict):",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_record_from_another_format_is_not_read"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_record_from_another_format_is_not_read"
+      ]
+    },
+    {
+      "name": "a copy that does not match its record is used",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if edit.digest(original) != record.original:",
+      "new": "    if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_copy_that_does_not_match_its_record_is_not_used"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_copy_that_does_not_match_its_record_is_not_used"
+      ]
+    },
+    {
+      "name": "a copy without a record is not reported",
+      "file": "src/seeitfail/restore.py",
+      "old": "        if copy not in claimed\n",
+      "new": "        if False\n",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_copy_without_a_record_is_reported_not_guessed"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_copy_without_a_record_is_reported_not_guessed"
+      ]
+    },
+    {
+      "name": "a file already back keeps its copy",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if now == original:\n        return Result(ALREADY_BACK, str(path), \"it already holds its original\"), True",
+      "new": "    if now == original and False:\n        return Result(ALREADY_BACK, str(path), \"it already holds its original\"), True",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_already_back_has_its_copy_cleared"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_already_back_has_its_copy_cleared"
+      ]
+    },
+    {
+      "name": "a record whose copy is gone is cleared whatever the file holds",
+      "file": "src/seeitfail/restore.py",
+      "old": "        if now is not None and edit.digest(now) == record.original:",
+      "new": "        if now is not None:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_record_whose_copy_is_gone_is_kept_while_the_file_is_not_back"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_record_whose_copy_is_gone_is_kept_while_the_file_is_not_back"
+      ]
+    },
+    {
+      "name": "a record whose copy is gone is never cleared",
+      "file": "src/seeitfail/restore.py",
+      "old": "        if now is not None and edit.digest(now) == record.original:",
+      "new": "        if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_record_whose_copy_is_gone_is_cleared_once_the_file_is_back"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_record_whose_copy_is_gone_is_cleared_once_the_file_is_back"
+      ]
+    },
+    {
+      "name": "restore writes a file a run still going holds",
+      "file": "src/seeitfail/restore.py",
+      "old": "            if edit.lock(handle):\n                free.append((record, handle))",
+      "new": "            if True:\n                free.append((record, handle))",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_copy_a_run_still_going_holds_is_left_alone"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_copy_a_run_still_going_holds_is_left_alone"
+      ]
+    },
+    {
+      "name": "a stale copy is written over a file a run is changing",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if str(read.file) in busy:",
+      "new": "    if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_stale_copy_of_a_file_a_run_is_changing_is_left_alone"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_stale_copy_of_a_file_a_run_is_changing_is_left_alone"
+      ]
+    },
+    {
+      "name": "the oldest copy of a file goes back first",
+      "file": "src/seeitfail/restore.py",
+      "old": "reverse=True)",
+      "new": "reverse=False)",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_two_killed_runs_changed_goes_back_to_what_the_first_found"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_two_killed_runs_changed_goes_back_to_what_the_first_found"
+      ]
+    },
+    {
+      "name": "a run still going counts as stopped",
+      "file": "src/seeitfail/restore.py",
+      "old": "    free = [record for record in records if _free(record)]",
+      "new": "    free = records",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_copy_a_run_still_going_holds_is_left_alone"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_copy_a_run_still_going_holds_is_left_alone"
+      ]
+    },
+    {
+      "name": "a copy without a record is not counted as left",
+      "file": "src/seeitfail/restore.py",
+      "old": "sum(copy not in claimed for copy in copies)",
+      "new": "0",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_run_counts_a_copy_without_a_record_as_left"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_run_counts_a_copy_without_a_record_as_left"
+      ]
+    },
+    {
+      "name": "a file that reads back different is called restored",
+      "file": "src/seeitfail/restore.py",
+      "old": "    if not back:",
+      "new": "    if False:",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_a_file_that_reads_back_different_is_reported"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_a_file_that_reads_back_different_is_reported"
+      ]
+    },
+    {
+      "name": "restore with nothing to restore says nothing of it",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if not results:\n",
+      "new": "    if False:\n",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_restore_says_so_when_there_is_nothing_to_restore"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_restore_says_so_when_there_is_nothing_to_restore"
+      ]
+    },
+    {
+      "name": "restore passes whatever it left",
+      "file": "src/seeitfail/cli.py",
+      "old": "    return 0 if back == len(counted) else 1",
+      "new": "    return 0",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_restore_fails_when_any_file_is_not_put_back"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_restore_fails_when_any_file_is_not_put_back"
+      ]
+    },
+    {
+      "name": "a run still going counts against restore",
+      "file": "src/seeitfail/cli.py",
+      "old": "    counted = [result for result in results if result.kind != restore.IN_USE]",
+      "new": "    counted = results",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_restore_leaves_a_run_still_going_out_of_its_count"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_restore_leaves_a_run_still_going_out_of_its_count"
+      ]
+    },
+    {
+      "name": "a run still going is reported as 0 of 0 files put back",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if not counted:\n",
+      "new": "    if False:\n",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_restore_says_when_every_copy_belongs_to_a_run_still_going"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_restore_says_when_every_copy_belongs_to_a_run_still_going"
+      ]
+    },
+    {
+      "name": "run says nothing of copies a stopped run left",
+      "file": "src/seeitfail/cli.py",
+      "old": "    left = restore.waiting()",
+      "new": "    left = 0",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_restore.py::test_run_warns_when_a_stopped_run_left_a_copy"
+      ],
+      "expect": [
+        "FAILED tests/test_restore.py::test_run_warns_when_a_stopped_run_left_a_copy"
+      ]
+    }
+  ]
+}

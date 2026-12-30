@@ -108,8 +108,8 @@
     {
       "name": "a Vitest syntax error is not recognised as a compile error",
       "file": "src/seeitfail/runners.py",
-      "old": "    VITEST: re.compile(\n        r\"Transform failed with|Failed to parse source|\\bSyntaxError:|Parse failure\"\n    ),",
-      "new": "    VITEST: re.compile(r\"$^ \"),",
+      "old": "        r\"(?:Transform failed with|Failed to parse source|\\bSyntaxError:|Parse failure)\",\n",
+      "new": "        r\"$^ \",\n",
       "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py"],
       "expect": ["FAILED tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test[vitest-syntax-error]"]
     },
@@ -212,8 +212,8 @@
     {
       "name": "a pytest path with a space is not read",
       "file": "src/seeitfail/runners.py",
-      "old": "_PYTEST_ID = re.compile(\n    r\"^(?:FAILED|ERROR) (?P<file>(?:[A-Za-z]:)?[^:]*?\\.py)(?=::|\\s|$)(?P<rest>(?:::[^\\s\\[]+)*)\"\n)",
-      "new": "_PYTEST_ID = re.compile(\n    r\"^(?:FAILED|ERROR) (?P<file>[^\\s:]+\\.py)(?P<rest>(?:::[^\\s\\[]+)*)\"\n)",
+      "old": "    r\"(?P<file>(?:[A-Za-z]:)?[^:]*?\\.py)(?=::|\\s|$)(?P<rest>(?:::[^\\s\\[]+)*)\"",
+      "new": "    r\"(?P<file>[^\\s:]+\\.py)(?P<rest>(?:::[^\\s\\[]+)*)\"",
       "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_check.py"],
       "expect": ["FAILED tests/test_check.py::test_a_pytest_path_with_a_space_is_still_checked"]
     },
@@ -312,6 +312,206 @@
       "new": "    PHPUNIT: re.compile(r\"(?m)^\\s*(?:ParseError|Fatal error|Error):\"),",
       "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py"],
       "expect": ["FAILED tests/test_runners.py::test_phpunit_runtime_error_is_not_a_compile_error"]
+    },
+    {
+      "name": "a Dart test file that did not load is a failing test",
+      "file": "src/seeitfail/runners.py",
+      "old": "DART: lambda line: \"[E]\" in line and not _DART_LOADING.search(line),\n    # A subtest",
+      "new": "DART: lambda line: \"[E]\" in line,\n    # A subtest",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_test_file_that_stopped_before_its_tests_is_no_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_test_file_that_stopped_before_its_tests_is_no_failing_test"]
+    },
+    {
+      "name": "a Node test file that stopped is a failing test",
+      "file": "src/seeitfail/runners.py",
+      "old": " and not _NODE_NO_TEST.match(line)",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_test_file_that_stopped_before_its_tests_is_no_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_test_file_that_stopped_before_its_tests_is_no_failing_test"]
+    },
+    {
+      "name": "a Node test file that stopped is no compile error",
+      "file": "src/seeitfail/runners.py",
+      "old": "    NODE: re.compile(r\"^(?:# )?Node\\.js v\\d\", re.M),\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"]
+    },
+    {
+      "name": "a Dart test file that did not load is no compile error",
+      "file": "src/seeitfail/runners.py",
+      "old": "    DART: re.compile(r'^\\s*Failed to load \"', re.M),\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"]
+    },
+    {
+      "name": "a compile error behind a command it does not know goes unseen",
+      "file": "src/seeitfail/runners.py",
+      "old": "    return any(pattern.search(output) for pattern in _COMPILE_ERROR.values())",
+      "new": "    return False",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_command_it_does_not_know_may_hold_any_runners_compile_error"],
+      "expect": ["FAILED tests/test_runners.py::test_a_command_it_does_not_know_may_hold_any_runners_compile_error"]
+    },
+    {
+      "name": "a conftest that does not load is a failing command",
+      "file": "src/seeitfail/runners.py",
+      "old": "|^ImportError while loading conftest",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"]
+    },
+    {
+      "name": "a failing subtest of pytest is not read",
+      "file": "src/seeitfail/runners.py",
+      "old": "(?:FAILED|ERROR|SUBFAIL(?:ED)?\\b.*?) \\S",
+      "new": "(?:FAILED|ERROR) \\S",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_failing_subtest_of_pytest_is_a_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_failing_subtest_of_pytest_is_a_failing_test"]
+    },
+    {
+      "name": "a subtest that is gone is not noticed",
+      "file": "src/seeitfail/runners.py",
+      "old": "    r\"^(?:FAILED|ERROR|SUBFAIL(?:ED)?\\b.*?) \"\n",
+      "new": "    r\"^(?:FAILED|ERROR) \"\n",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_failing_subtest_of_pytest_is_a_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_failing_subtest_of_pytest_is_a_failing_test"]
+    },
+    {
+      "name": "a syntax error that a Vitest test printed is a compile error",
+      "file": "src/seeitfail/runners.py",
+      "old": "        r\"^\\s*FAIL\\s[^\\n]*\\[ [^\\n]* \\]\\s*\\n[^\\n]*\"\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"],
+      "expect": ["FAILED tests/test_runners.py::test_a_compile_error_is_told_apart_from_a_failing_test"]
+    },
+    {
+      "name": "a failed run is told by its last line though tests failed",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if lines:\n        return named(lines)\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"],
+      "expect": ["FAILED tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"]
+    },
+    {
+      "name": "a run that ended before its tests is told by its last line",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if error:\n        return error[1]",
+      "new": "    if False:\n        return error[1]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"],
+      "expect": ["FAILED tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"]
+    },
+    {
+      "name": "a stopped run is told by the tests it printed",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if outcome.problem:\n        return outcome.problem\n    lines",
+      "new": "    lines",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_run_that_was_stopped_says_so"],
+      "expect": ["FAILED tests/test_runners.py::test_a_run_that_was_stopped_says_so"]
+    },
+    {
+      "name": "a node test file that stopped is told by what node says of it",
+      "file": "src/seeitfail/runners.py",
+      "old": "(?!error: 'test failed')",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"],
+      "expect": ["FAILED tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"]
+    },
+    {
+      "name": "a killed run is told by an error it printed before",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if outcome.signal:\n        return outcome.summary\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_killed_run_is_told_by_the_signal_and_not_by_what_it_printed"],
+      "expect": ["FAILED tests/test_runners.py::test_a_killed_run_is_told_by_the_signal_and_not_by_what_it_printed"]
+    },
+    {
+      "name": "a node test file that stopped in silence is told by its last line",
+      "file": "src/seeitfail/runners.py",
+      "old": "    return f\"{stopped[1]} ended before its tests did\" if stopped else outcome.summary",
+      "new": "    return outcome.summary",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"],
+      "expect": ["FAILED tests/test_runners.py::test_a_failed_run_says_which_tests_failed_or_its_error"]
+    },
+    {
+      "name": "a missing name hides a failure without an error's name",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if not all(names) or len(names) < tests:",
+      "new": "    if not all(names):",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"],
+      "expect": ["FAILED tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"]
+    },
+    {
+      "name": "a missing name hides an error of another kind",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if not all(names) or len(names) < tests:",
+      "new": "    if len(names) < tests:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"],
+      "expect": ["FAILED tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"]
+    },
+    {
+      "name": "Vitest has to show an error for each test",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if runner not in (VITEST, NODE):",
+      "new": "    if runner != NODE:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"],
+      "expect": ["FAILED tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"]
+    },
+    {
+      "name": "the test around a failing node test counts as an error",
+      "file": "src/seeitfail/runners.py",
+      "old": "        if not re.match(r\"\\d+ subtests? failed$\", match[\"tap\"] or \"\")\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"],
+      "expect": ["FAILED tests/test_runners.py::test_the_names_a_failing_run_says_are_not_there"]
+    },
+    {
+      "name": "go test's JSON events are not read",
+      "file": "src/seeitfail/runners.py",
+      "old": "    if runner == GO:\n        output = _go_text(output)\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_go_test_is_read_through_its_json_events"],
+      "expect": ["FAILED tests/test_runners.py::test_go_test_is_read_through_its_json_events"]
+    },
+    {
+      "name": "a line that is no event ends the reading of go test",
+      "file": "src/seeitfail/runners.py",
+      "old": "            with contextlib.suppress(ValueError):",
+      "new": "            with contextlib.suppress(TypeError):",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_go_test_is_read_through_its_json_events"],
+      "expect": ["FAILED tests/test_runners.py::test_go_test_is_read_through_its_json_events"]
+    },
+    {
+      "name": "a JSON run without a test counts as one",
+      "file": "src/seeitfail/runners.py",
+      "old": "else _GO_STARTED)",
+      "new": "else _GO_PASSED)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_runners.py::test_whether_go_test_ran_any_test"],
+      "expect": ["FAILED tests/test_runners.py::test_whether_go_test_ran_any_test"]
+    },
+    {
+      "name": "a cargo command that runs no test is trusted",
+      "file": "src/seeitfail/runners.py",
+      "old": "    return runner != CARGO or _CARGO_PASSED.search(output) is not None",
+      "new": "    return True",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_from_commit.py::test_a_cargo_command_that_runs_no_test_is_refused"],
+      "expect": ["FAILED tests/test_from_commit.py::test_a_cargo_command_that_runs_no_test_is_refused"]
+    },
+    {
+      "name": "a Dart title that takes in a value is a name",
+      "file": "src/seeitfail/runners.py",
+      "old": "        if re.search(r\"(?<!\\\\)\\$\", body):\n            return None\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_dart_title_worked_out_as_it_runs_is_not_a_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_dart_title_worked_out_as_it_runs_is_not_a_name"]
+    },
+    {
+      "name": "a raw Dart title is read as another",
+      "file": "src/seeitfail/runners.py",
+      "old": "        if piece.startswith(\"r\"):\n            name += piece[2:-1]\n            continue\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_dart_title_is_read_as_dart_reads_it"],
+      "expect": ["FAILED tests/test_touched.py::test_a_dart_title_is_read_as_dart_reads_it"]
     }
   ]
 }

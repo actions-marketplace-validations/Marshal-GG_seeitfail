@@ -1,5 +1,7 @@
 # Writing specs
 
+<!-- atlasx: describes src/seeitfail/spec.py -->
+
 A spec is a file that lists mutations. Write it in plain text (`.txt`) or in
 JSON (`.json`): both hold the same fields. Text is easier to write by hand,
 because code goes in exactly as it is. JSON suits specs that a script writes.

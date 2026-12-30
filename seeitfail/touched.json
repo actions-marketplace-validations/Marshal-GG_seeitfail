@@ -1,0 +1,205 @@
+{
+  "about": "Which tests a change belongs to: the ones whose own lines it added or changed.",
+  "mutations": [
+    {
+      "name": "the test that holds the changed one is named instead",
+      "file": "src/seeitfail/touched.py",
+      "old": "            name = max(around, key=lambda test: test.first).name",
+      "new": "            name = min(around, key=lambda test: test.first).name",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_the_innermost_test_is_the_one_that_changed"],
+      "expect": ["FAILED tests/test_touched.py::test_the_innermost_test_is_the_one_that_changed"]
+    },
+    {
+      "name": "a line outside every test belongs to the test above",
+      "file": "src/seeitfail/touched.py",
+      "old": "test.first <= line <= test.last]",
+      "new": "test.first <= line]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_table_beside_the_tests_belongs_to_none_of_them"],
+      "expect": ["FAILED tests/test_touched.py::test_a_table_beside_the_tests_belongs_to_none_of_them"]
+    },
+    {
+      "name": "a new file names its tests",
+      "file": "src/seeitfail/touched.py",
+      "old": "    if change.before is None:\n        return []\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_new_file_and_a_blank_line_name_no_test"],
+      "expect": ["FAILED tests/test_touched.py::test_a_new_file_and_a_blank_line_name_no_test"]
+    },
+    {
+      "name": "a blank line belongs to a test",
+      "file": "src/seeitfail/touched.py",
+      "old": "        if after[line].strip() and around:",
+      "new": "        if around or not after[line].strip():",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_new_file_and_a_blank_line_name_no_test"],
+      "expect": ["FAILED tests/test_touched.py::test_a_new_file_and_a_blank_line_name_no_test"]
+    },
+    {
+      "name": "a parametrised test starts below its cases",
+      "file": "src/seeitfail/touched.py",
+      "old": "                first = min([node.lineno, *(item.lineno for item in node.decorator_list)])",
+      "new": "                first = node.lineno",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_the_cases_of_a_parametrised_test_are_the_tests_own"],
+      "expect": ["FAILED tests/test_touched.py::test_the_cases_of_a_parametrised_test_are_the_tests_own"]
+    },
+    {
+      "name": "Python that does not parse is a crash",
+      "file": "src/seeitfail/touched.py",
+      "old": "    except (SyntaxError, ValueError):",
+      "new": "    except ValueError:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_python_that_does_not_parse_names_no_test"],
+      "expect": ["FAILED tests/test_touched.py::test_python_that_does_not_parse_names_no_test"]
+    },
+    {
+      "name": "a class loses its name",
+      "file": "src/seeitfail/touched.py",
+      "old": "                read(node.body, f\"{within}{node.name}::\")",
+      "new": "                read(node.body, \"\")",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_test_in_a_class_is_named_as_pytest_names_it"],
+      "expect": ["FAILED tests/test_touched.py::test_a_test_in_a_class_is_named_as_pytest_names_it"]
+    },
+    {
+      "name": "a class of unittest is not read",
+      "file": "src/seeitfail/touched.py",
+      "old": "        ast.unparse(base).endswith(\"TestCase\") for base in node.bases",
+      "new": "        False for base in node.bases",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_class_of_unittest_holds_tests_whatever_its_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_class_of_unittest_holds_tests_whatever_its_name"]
+    },
+    {
+      "name": "any class holds tests",
+      "file": "src/seeitfail/touched.py",
+      "old": "            if isinstance(node, ast.ClassDef) and _holds_tests(node):",
+      "new": "            if isinstance(node, ast.ClassDef):",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_class_of_unittest_holds_tests_whatever_its_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_class_of_unittest_holds_tests_whatever_its_name"]
+    },
+    {
+      "name": "a Go function ends at the first bracket",
+      "file": "src/seeitfail/touched.py",
+      "old": "if lines[at].startswith(\"}\"))",
+      "new": "if lines[at].strip() == \"}\")",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_go_function_ends_where_its_last_bracket_stands"],
+      "expect": ["FAILED tests/test_touched.py::test_a_go_function_ends_where_its_last_bracket_stands"]
+    },
+    {
+      "name": "a method of a Go suite is named",
+      "file": "src/seeitfail/touched.py",
+      "old": "_GO_FUNC = re.compile(r\"func (",
+      "new": "_GO_FUNC = re.compile(r\"func (?:\\([^)]*\\) )?(",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_method_of_a_go_test_suite_is_not_named"],
+      "expect": ["FAILED tests/test_touched.py::test_a_method_of_a_go_test_suite_is_not_named"]
+    },
+    {
+      "name": "a table comes with the wrong title",
+      "file": "src/seeitfail/touched.py",
+      "old": "        if words & _JS_TWICE and not match[2]:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_test_with_a_condition_first_has_the_title_after_it"],
+      "expect": ["FAILED tests/test_touched.py::test_a_test_with_a_condition_first_has_the_title_after_it"]
+    },
+    {
+      "name": "a title with a place for a value is taken as it stands",
+      "file": "src/seeitfail/touched.py",
+      "old": "        if words & _JS_TWICE and re.search(r\"[%$]\", name):",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_title_worked_out_as_the_test_runs_has_no_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_title_worked_out_as_the_test_runs_has_no_name"]
+    },
+    {
+      "name": "a template with a value in it is a title",
+      "file": "src/seeitfail/touched.py",
+      "old": "    if literal[0] == \"`\" and \"${\" in literal:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_title_worked_out_as_the_test_runs_has_no_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_title_worked_out_as_the_test_runs_has_no_name"]
+    },
+    {
+      "name": "an escape in a title is dropped",
+      "file": "src/seeitfail/touched.py",
+      "old": "    if re.search(r\"\\\\[^'\\\"`\\\\$]\", literal):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_title_worked_out_as_the_test_runs_has_no_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_title_worked_out_as_the_test_runs_has_no_name"]
+    },
+    {
+      "name": "a title keeps its backslashes",
+      "file": "src/seeitfail/touched.py",
+      "old": "    return re.sub(r\"\\\\(.)\", r\"\\1\", literal[1:-1])",
+      "new": "    return literal[1:-1]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_javascript_title_is_kept_whole"],
+      "expect": ["FAILED tests/test_touched.py::test_a_javascript_title_is_kept_whole"]
+    },
+    {
+      "name": "a pattern's test() is a test",
+      "file": "src/seeitfail/touched.py",
+      "old": "        if code[: match.start()].endswith(\".\") and not (title and title[2] == \",\"):",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_what_only_looks_like_a_test_is_none"],
+      "expect": ["FAILED tests/test_touched.py::test_what_only_looks_like_a_test_is_none"]
+    },
+    {
+      "name": "test.describe is a test",
+      "file": "src/seeitfail/touched.py",
+      "old": "        if not words <= _JS_PLAIN | _JS_TWICE:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_what_only_looks_like_a_test_is_none"],
+      "expect": ["FAILED tests/test_touched.py::test_what_only_looks_like_a_test_is_none"]
+    },
+    {
+      "name": "a bracket in a string ends a test",
+      "file": "src/seeitfail/touched.py",
+      "old": "    code = breaks.blanked(path, text)",
+      "new": "    code = text.replace(\"'\", '\"')",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_bracket_in_a_string_or_a_comment_ends_no_test"],
+      "expect": ["FAILED tests/test_touched.py::test_a_bracket_in_a_string_or_a_comment_ends_no_test"]
+    },
+    {
+      "name": "a byte order mark hides every test of a file",
+      "file": "src/seeitfail/touched.py",
+      "old": "ast.parse(text.removeprefix(\"\\ufeff\"))",
+      "new": "ast.parse(text)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_byte_order_mark_hides_no_test"],
+      "expect": ["FAILED tests/test_touched.py::test_a_byte_order_mark_hides_no_test"]
+    },
+    {
+      "name": "a Dart test is named without its groups",
+      "file": "src/seeitfail/touched.py",
+      "old": "            parts.append(group)\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_dart_test_is_named_with_its_groups"],
+      "expect": ["FAILED tests/test_touched.py::test_a_dart_test_is_named_with_its_groups"]
+    },
+    {
+      "name": "a Dart group that has ended still holds the tests after it",
+      "file": "src/seeitfail/touched.py",
+      "old": "        groups = [group for group in groups if group[0] > match.start()]\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_dart_test_is_named_with_its_groups"],
+      "expect": ["FAILED tests/test_touched.py::test_a_dart_test_is_named_with_its_groups"]
+    },
+    {
+      "name": "half of a Dart title is taken for the whole",
+      "file": "src/seeitfail/touched.py",
+      "old": "        if title is not None and not _DART_ALONE.match(code, start + 1):\n            title = None\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_dart_title_worked_out_as_it_runs_is_not_a_name"],
+      "expect": ["FAILED tests/test_touched.py::test_a_dart_title_worked_out_as_it_runs_is_not_a_name"]
+    },
+    {
+      "name": "a Dart method called test is a test",
+      "file": "src/seeitfail/touched.py",
+      "old": "    r\"(?<![\\w$.])(?:test|testWidgets",
+      "new": "    r\"(?:test|testWidgets",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_dart_method_called_test_declares_none"],
+      "expect": ["FAILED tests/test_touched.py::test_a_dart_method_called_test_declares_none"]
+    },
+    {
+      "name": "a long Dart title takes for ever to read",
+      "file": "src/seeitfail/touched.py",
+      "old": "r'[\\sr\"]*\"\\s*[,)]'",
+      "new": "r'(?:\\s*r?\"+)+\\s*[,)]'",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_touched.py::test_a_long_dart_title_is_read_at_once"],
+      "expect": ["FAILED tests/test_touched.py::test_a_long_dart_title_is_read_at_once"]
+    }
+  ]
+}

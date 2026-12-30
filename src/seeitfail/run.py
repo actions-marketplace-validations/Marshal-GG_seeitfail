@@ -29,6 +29,8 @@ class Verdict:
     kind: str
     name: str
     detail: str = ""
+    failures: tuple[str, ...] = ()
+    """The failing tests a CAUGHT run named."""
 
     def __str__(self) -> str:
         return f"{self.kind} {self.name}" + (f": {self.detail}" if self.detail else "")
@@ -46,19 +48,41 @@ def run_one(mutation: Mutation, root: pathlib.Path, *, timeout: float | None = N
 
     [timeout] bounds the run unless the mutation sets its own.
     """
+    ran = against(mutation, root, timeout=timeout)
+    if isinstance(ran, str):
+        return Verdict(SKIP, mutation.name, ran)
+    outcome, started = ran
+    return judge(mutation, root, outcome, started)
+
+
+def against(
+    mutation: Mutation, root: pathlib.Path, *, timeout: float | None = None
+) -> tuple[process.Outcome, float] | str:
+    """Run [mutation]'s command against its break, and put the file back.
+
+    How the run ended and when it began, or why the break could not be made.
+    """
     path = root / mutation.file
     if not path.is_file():
-        return Verdict(SKIP, mutation.name, f"file not found: {mutation.file}")
+        return f"file not found: {mutation.file}"
     original = path.read_bytes()
     changed, why = edit.mutated(original, mutation.old, mutation.new, mutation.file)
     if changed is None:
-        return Verdict(SKIP, mutation.name, why)
+        return why
     started = time.time()
-    with edit.applied(path, original, changed):
-        outcome = process.run(
-            mutation.cmd, root / mutation.cwd, timeout=mutation.timeout or timeout
-        )
-    return judge(mutation, root, outcome, started)
+    written = False
+    try:
+        with edit.applied(path, original, changed):
+            written = True
+            outcome = process.run(
+                mutation.cmd, root / mutation.cwd, timeout=mutation.timeout or timeout
+            )
+    except OSError as exc:
+        if written:
+            raise  # the file was changed and is back, so what failed is something else
+        # The file, or the temp folder that keeps its copy, cannot be written.
+        return f"{mutation.file} could not be changed: {exc.strerror or exc}"
+    return outcome, started
 
 
 def judge(
@@ -93,7 +117,8 @@ def judge(
         return Verdict(WRONG_REASON, name, f"the run failed, but its output does not show {shown}")
     if compile_error and not failures:
         return Verdict(CAUGHT, name, "by a compile error, not by a failing test")
-    return Verdict(CAUGHT, name, " | ".join(sorted({line[:90] for line in failures})))
+    shown = " | ".join(sorted({line[:90] for line in failures}))
+    return Verdict(CAUGHT, name, shown, tuple(failures))
 
 
 def run_spec(
@@ -119,7 +144,7 @@ def run_spec(
         if baseline and key not in clean:
             outcome = process.run(mutation.cmd, spec.root / mutation.cwd, timeout=mutation.timeout)
             took[key] = outcome.seconds
-            clean[key] = "" if outcome.code == 0 else outcome.summary
+            clean[key] = "" if outcome.code == 0 else runners.why(mutation.cmd, outcome)
         if baseline and clean[key]:
             verdict = Verdict(
                 SKIP, mutation.name, f"the command fails even without the mutation: {clean[key]}"
@@ -138,9 +163,8 @@ def run_spec(
         if outcome.code == 0:
             say(f"restored: `{command}` passes again")
             continue
-        verdict = Verdict(
-            UNRESTORED, f"`{command}`", f"fails on the restored code: {outcome.summary}"
-        )
+        said = runners.why(mutation.cmd, outcome)
+        verdict = Verdict(UNRESTORED, f"`{command}`", f"fails on the restored code: {said}")
         verdicts.append(verdict)
         say(str(verdict))
     return verdicts

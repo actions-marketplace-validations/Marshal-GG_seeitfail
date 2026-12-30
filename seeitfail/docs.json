@@ -72,6 +72,14 @@
       "expect": [
         "FAILED tests/test_docs.py::test_every_runner_has_a_name_for_the_docs"
       ]
+    },
+    {
+      "name": "a language left out of the suggest guide",
+      "file": "docs/01_guide/09_weak_tests_in_a_change.md",
+      "old": "Go, Rust, Java,",
+      "new": "Go, Java,",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_docs.py"],
+      "expect": ["FAILED tests/test_docs.py::test_the_guide_names_every_language_suggest_reads"]
     }
   ]
 }

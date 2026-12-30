@@ -1,0 +1,149 @@
+{
+  "about": "Re-anchoring: a stale mutation offered where its code moved, never where it changed or two places match, and written into its spec only with --fix.",
+  "mutations": [
+    {
+      "name": "a match below the threshold is offered",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    if best is None or best.alike < THRESHOLD:",
+      "new": "    if best is None:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_nothing_is_offered_where_the_code_truly_changed"],
+      "expect": ["FAILED tests/test_reanchor.py::test_nothing_is_offered_where_the_code_truly_changed"]
+    },
+    {
+      "name": "two places that match about as well are offered",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    if rival is not None and rival.alike >= best.alike - MARGIN:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_two_places_that_match_about_as_well_are_both_refused"],
+      "expect": ["FAILED tests/test_reanchor.py::test_two_places_that_match_about_as_well_are_both_refused"]
+    },
+    {
+      "name": "the closest match ties with itself",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    others = [p for p in places if p.last < best.first or p.first > best.last]",
+      "new": "    others = places",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_moved_code_is_offered_with_new_changed_the_same_way"],
+      "expect": ["FAILED tests/test_reanchor.py::test_moved_code_is_offered_with_new_changed_the_same_way"]
+    },
+    {
+      "name": "a match found twice is offered",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    if count != 1:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_match_found_twice_is_not_offered"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_match_found_twice_is_not_offered"]
+    },
+    {
+      "name": "a match changed where the mutation changes it is offered",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    if start is None or stop is None or stop < start or (begin == end and start != stop):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_match_that_changed_where_the_mutation_changes_it_is_refused"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_match_that_changed_where_the_mutation_changes_it_is_refused"]
+    },
+    {
+      "name": "the new text is not changed the way the code moved",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    return now[:start] + new[begin : len(new) - suffix] + now[stop:]",
+      "new": "    return new",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_moved_code_is_offered_with_new_changed_the_same_way"],
+      "expect": ["FAILED tests/test_reanchor.py::test_moved_code_is_offered_with_new_changed_the_same_way"]
+    },
+    {
+      "name": "indentation is cut where it happens to match",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    if old[:1].isspace() and window[line:start].isspace():",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_moved_code_is_offered_with_new_changed_the_same_way"],
+      "expect": ["FAILED tests/test_reanchor.py::test_moved_code_is_offered_with_new_changed_the_same_way"]
+    },
+    {
+      "name": "a part of a line is offered as the whole line",
+      "file": "src/seeitfail/reanchor.py",
+      "old": "    start = first.b if first.a == 0 else 0",
+      "new": "    start = 0",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_an_old_text_inside_a_line_is_offered_as_a_part_of_a_line"],
+      "expect": ["FAILED tests/test_reanchor.py::test_an_old_text_inside_a_line_is_offered_as_a_part_of_a_line"]
+    },
+    {
+      "name": "an old text found twice gets an offer",
+      "file": "src/seeitfail/check.py",
+      "old": "    if mutation.old.replace(\"\\r\\n\", \"\\n\") in text.replace(\"\\r\\n\", \"\\n\"):\n        return \"\"",
+      "new": "    if False:\n        return \"\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_an_old_text_found_twice_gets_no_offer"],
+      "expect": ["FAILED tests/test_reanchor.py::test_an_old_text_found_twice_gets_no_offer"]
+    },
+    {
+      "name": "check writes an offer without --fix",
+      "file": "src/seeitfail/cli.py",
+      "old": "        if args.fix and offers:",
+      "new": "        if offers:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_check_offers_and_writes_nothing_without_fix"],
+      "expect": ["FAILED tests/test_reanchor.py::test_check_offers_and_writes_nothing_without_fix"]
+    },
+    {
+      "name": "an offer is not called unproved",
+      "file": "src/seeitfail/cli.py",
+      "old": "\"this mutation would fit it, unproved until it runs:\"",
+      "new": "\"this mutation would fit it:\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_check_offers_and_writes_nothing_without_fix"],
+      "expect": ["FAILED tests/test_reanchor.py::test_check_offers_and_writes_nothing_without_fix"]
+    },
+    {
+      "name": "a fixed mutation that is still stale counts as up to date",
+      "file": "src/seeitfail/cli.py",
+      "old": "                if problems:\n                    print(\n                        paint.line(\n                            f\"STALE {prefix}{mutation.name}, as fixed:",
+      "new": "                if False:\n                    print(\n                        paint.line(\n                            f\"STALE {prefix}{mutation.name}, as fixed:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_fixed_mutation_still_stale_is_not_counted_up_to_date"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_fixed_mutation_still_stale_is_not_counted_up_to_date"]
+    },
+    {
+      "name": "--fix writes texts into mutations it did not fix",
+      "file": "src/seeitfail/rewrite.py",
+      "old": "        if index not in fixes:\n            continue",
+      "new": "        if False:\n            continue",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_check_fix_writes_only_the_offered_texts"],
+      "expect": ["FAILED tests/test_reanchor.py::test_check_fix_writes_only_the_offered_texts"]
+    },
+    {
+      "name": "a JSON spec that starts with a byte order mark cannot be fixed",
+      "file": "src/seeitfail/rewrite.py",
+      "old": "    at = 1 if text.startswith(\"\\ufeff\") else 0",
+      "new": "    at = 0",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_check_fix_writes_only_the_offered_texts"],
+      "expect": ["FAILED tests/test_reanchor.py::test_check_fix_writes_only_the_offered_texts"]
+    },
+    {
+      "name": "a fixed text spec gets LF line breaks",
+      "file": "src/seeitfail/rewrite.py",
+      "old": "    newline = \"\\r\\n\" if \"\\r\\n\" in text else \"\\n\"",
+      "new": "    newline = \"\\n\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_text_spec_keeps_its_layout_and_line_breaks"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_text_spec_keeps_its_layout_and_line_breaks"]
+    },
+    {
+      "name": "a marker line is written into a text spec",
+      "file": "src/seeitfail/rewrite.py",
+      "old": "            if any(line.rstrip() in (\"--- old\", \"--- new\", \"--- end\") for line in lines) or any(",
+      "new": "            if any(",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_text_spec_cannot_take_a_marker_line"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_text_spec_cannot_take_a_marker_line"]
+    },
+    {
+      "name": "a spec that reads back wrong is left written",
+      "file": "src/seeitfail/rewrite.py",
+      "old": "    if problem:\n        path.write_bytes(original)",
+      "new": "    if problem:\n        pass",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_spec_that_reads_back_wrong_is_put_back"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_spec_that_reads_back_wrong_is_put_back"]
+    },
+    {
+      "name": "a spec that reads back as another spec is accepted",
+      "file": "src/seeitfail/rewrite.py",
+      "old": "        if now != dataclasses.replace(was, old=old, new=new):",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_reanchor.py::test_a_spec_that_reads_back_wrong_is_put_back"],
+      "expect": ["FAILED tests/test_reanchor.py::test_a_spec_that_reads_back_wrong_is_put_back"]
+    }
+  ]
+}

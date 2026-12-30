@@ -1,5 +1,7 @@
 # How it works
 
+<!-- atlasx: describes src/seeitfail/run.py src/seeitfail/edit.py src/seeitfail/process.py -->
+
 A mutation is one deliberate break in your code: a piece of text replaced by
 another. A spec file lists mutations, and for each one the command that should
 notice it. `seeitfail run` goes through them like this.
@@ -13,7 +15,9 @@ notice it. `seeitfail run` goes through them like this.
    are skipped instead.
 3. **Each mutation, one at a time:**
    1. The old text must appear in the file exactly once.
-   2. A copy of the file goes to your temp folder.
+   2. A copy of the file goes to your temp folder, with a record of where it
+      belongs. While the run goes on it holds that record, so another run can
+      tell a file in use from one that was left behind.
    3. The change is written, and the command runs.
    4. The file is put back and read again, to check that every byte matches.
       The copy is deleted only then. If something else saved the file while
@@ -38,7 +42,9 @@ Each of these looks like a test catching the change when it did not, and
 seeitfail reports it as something else:
 
 - **A command that did not start.** A missing program exits with an error,
-  just like a failing test. seeitfail reports SKIP.
+  just like a failing test. seeitfail reports SKIP. A shell says so on its
+  first line, and only that one is read for it: a test that fails with
+  "command not found" further down did run.
 - **A command that was already failing.** Found by the clean run in step 2.
 - **A change that stops the code compiling.** Every test fails, which proves
   nothing about the one that matters. Name the expected failure in `expect`,
@@ -47,7 +53,10 @@ seeitfail reports it as something else:
   times as long as its clean run, and at least five minutes. It is then
   stopped together with every process it started, and reported as SKIP.
 - **A file left changed.** Covered by steps 3.2 and 3.4. Stopping a run with
-  Ctrl+C, or a CI service cancelling it, still puts the file back.
+  Ctrl+C, or a CI service cancelling it, still puts the file back. What no
+  program can act on, a kill or a power cut, leaves the record of step 3.2:
+  [`seeitfail restore`](../01_guide/08_restoring_after_a_crash.md) puts the
+  file back from it.
 - **A build left changed.** Covered by step 4.
 - **Cached Python bytecode.** The commands run with Python's bytecode cache
   turned off. A change and its restore can happen within the same second and

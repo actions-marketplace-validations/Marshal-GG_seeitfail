@@ -1,0 +1,357 @@
+{
+  "about": "suggest: the lines a change wrote are broken, nothing else, and only a failing test counts as caught.",
+  "mutations": [
+    {
+      "name": "a test file is broken as code",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if kind != \"code\":",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"],
+      "expect": ["FAILED tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"]
+    },
+    {
+      "name": "a file in a language it cannot read is broken",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if not breaks.reads(change.path):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"],
+      "expect": ["FAILED tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"]
+    },
+    {
+      "name": "a file that is not text is read as one that is gone",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if not change.text:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"],
+      "expect": ["FAILED tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"]
+    },
+    {
+      "name": "code a program wrote is broken",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if breaks.generated(change.path, text):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"],
+      "expect": ["FAILED tests/test_suggest.py::test_tests_and_docs_and_files_it_cannot_read_are_left_alone"]
+    },
+    {
+      "name": "a file the change deleted is reported",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        if change.text and change.after is None:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_commit_whose_file_is_gone_says_so"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_commit_whose_file_is_gone_says_so"]
+    },
+    {
+      "name": "a commit's lines are broken where they were",
+      "file": "src/seeitfail/suggest.py",
+      "old": "            lines = diff.still_there(root, sha, change.path, lines)\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_commits_lines_are_broken_where_they_are_now"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_commits_lines_are_broken_where_they_are_now"]
+    },
+    {
+      "name": "a merge is refused",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        sha, short, _ = diff.commit(root, commit, merges=True)",
+      "new": "        sha, short, _ = diff.commit(root, commit)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_merge_is_what_it_brought_in"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_merge_is_what_it_brought_in"]
+    },
+    {
+      "name": "the first commit is read against nothing",
+      "file": "src/seeitfail/diff.py",
+      "old": "    if len(parents) != 1 and not (merges and parents):",
+      "new": "    if len(parents) != 1 and not merges:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_first_commit_of_all_is_refused"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_first_commit_of_all_is_refused"]
+    },
+    {
+      "name": "an edit that would not parse is tried",
+      "file": "src/seeitfail/suggest.py",
+      "old": "            if edit and (not parsed or breaks.parses(change.path, _broken(text, edit))):",
+      "new": "            if edit:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_an_edit_that_would_not_parse_is_never_tried"],
+      "expect": ["FAILED tests/test_suggest.py::test_an_edit_that_would_not_parse_is_never_tried"]
+    },
+    {
+      "name": "a line found twice is broken anyway",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if count != 1:",
+      "new": "    if count == 0:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_line_found_twice_whatever_is_around_it_is_left_out"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_line_found_twice_whatever_is_around_it_is_left_out"]
+    },
+    {
+      "name": "two edits share a name",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        if seen[name] > 1:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_two_edits_of_the_same_kind_on_one_line_have_names_of_their_own"],
+      "expect": ["FAILED tests/test_suggest.py::test_two_edits_of_the_same_kind_on_one_line_have_names_of_their_own"]
+    },
+    {
+      "name": "the edits are tried in the order of the file",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    found.sort(key=lambda entry: entry[0])\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_limit_takes_the_most_telling_edits_and_says_what_it_left"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_limit_takes_the_most_telling_edits_and_says_what_it_left"]
+    },
+    {
+      "name": "more edits are tried than the limit",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        if tried == limit:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_limit_takes_the_most_telling_edits_and_says_what_it_left"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_limit_takes_the_most_telling_edits_and_says_what_it_left"]
+    },
+    {
+      "name": "an edit that a missed one covers is tried",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        if any(other.covers(edit) for other in missed):",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_it_lists_what_no_test_notices_and_puts_the_code_back"],
+      "expect": ["FAILED tests/test_suggest.py::test_it_lists_what_no_test_notices_and_puts_the_code_back"]
+    },
+    {
+      "name": "a missed edit covers the same line of another file",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        if self.mutation.file != other.mutation.file:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_missed_side_covers_only_what_it_says"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_missed_side_covers_only_what_it_says"]
+    },
+    {
+      "name": "a missed side covers its whole line",
+      "file": "src/seeitfail/suggest.py",
+      "old": "(other.line == self.line and inside)",
+      "new": "other.line == self.line",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_missed_side_covers_only_what_it_says"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_missed_side_covers_only_what_it_says"]
+    },
+    {
+      "name": "code that does not compile counts as caught",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if not attempt.compiled:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_an_edit_that_stops_the_code_loading_proves_nothing"],
+      "expect": ["FAILED tests/test_suggest.py::test_an_edit_that_stops_the_code_loading_proves_nothing"]
+    },
+    {
+      "name": "a failure that names no test counts as caught",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if not verdict.failures:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_failure_that_names_no_test_proves_nothing"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_failure_that_names_no_test_proves_nothing"]
+    },
+    {
+      "name": "a hung run sets the time the next one gets",
+      "file": "src/seeitfail/suggest.py",
+      "old": "        if attempt.verdict.kind != run.SKIP:",
+      "new": "        if True:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_run_that_hangs_proves_nothing_and_later_ones_get_less_time"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_run_that_hangs_proves_nothing_and_later_ones_get_less_time"]
+    },
+    {
+      "name": "every run gets the first one's five minutes",
+      "file": "src/seeitfail/suggest.py",
+      "old": "            timeout = max(_HANG_FLOOR, run.HANG_FACTOR * slowest)\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_run_that_hangs_proves_nothing_and_later_ones_get_less_time"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_run_that_hangs_proves_nothing_and_later_ones_get_less_time"]
+    },
+    {
+      "name": "node's marker is cut off with the names",
+      "file": "src/seeitfail/suggest.py",
+      "old": "expect=(*marks, *named[:_MOST_EXPECTED])",
+      "new": "expect=attempt.mutation.expect[:_MOST_EXPECTED]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_written_mutation_expects_a_few_failures_and_the_marker_they_need"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_written_mutation_expects_a_few_failures_and_the_marker_they_need"]
+    },
+    {
+      "name": "code that already fails is broken anyway",
+      "file": "src/seeitfail/cli.py",
+      "old": "        if clean.code != 0:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_nothing_is_broken_while_the_untouched_code_fails"],
+      "expect": ["FAILED tests/test_suggest.py::test_nothing_is_broken_while_the_untouched_code_fails"]
+    },
+    {
+      "name": "a missed edit leaves a passing status",
+      "file": "src/seeitfail/cli.py",
+      "old": "    return 0 if good else 1",
+      "new": "    return 0",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_it_lists_what_no_test_notices_and_puts_the_code_back"],
+      "expect": ["FAILED tests/test_suggest.py::test_it_lists_what_no_test_notices_and_puts_the_code_back"]
+    },
+    {
+      "name": "a search that proved nothing passes",
+      "file": "src/seeitfail/cli.py",
+      "old": "    good = bool(kinds[run.CAUGHT]) and not kinds[run.MISSED]",
+      "new": "    good = not kinds[run.MISSED]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_an_edit_that_stops_the_code_loading_proves_nothing"],
+      "expect": ["FAILED tests/test_suggest.py::test_an_edit_that_stops_the_code_loading_proves_nothing"]
+    },
+    {
+      "name": "a change with nothing to try fails",
+      "file": "src/seeitfail/cli.py",
+      "old": "        return 0\n    names = args.only or",
+      "new": "        return 1\n    names = args.only or",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_change_with_nothing_to_try_runs_nothing"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_change_with_nothing_to_try_runs_nothing"]
+    },
+    {
+      "name": "a SHA and --since are both taken",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if args.commit is not None and args.since is not None:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_what_cannot_be_done_is_refused_before_anything_runs"],
+      "expect": ["FAILED tests/test_suggest.py::test_what_cannot_be_done_is_refused_before_anything_runs"]
+    },
+    {
+      "name": "a limit of no edits is taken",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if args.limit < 1:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_what_cannot_be_done_is_refused_before_anything_runs"],
+      "expect": ["FAILED tests/test_suggest.py::test_what_cannot_be_done_is_refused_before_anything_runs"]
+    },
+    {
+      "name": "a name that no edit has is taken",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if not edits:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_what_cannot_be_done_is_refused_before_anything_runs"],
+      "expect": ["FAILED tests/test_suggest.py::test_what_cannot_be_done_is_refused_before_anything_runs"]
+    },
+    {
+      "name": "suggest replaces an existing file",
+      "file": "src/seeitfail/cli.py",
+      "old": "    _new_file(args.out)\n    cmd = tuple(",
+      "new": "    cmd = tuple(",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_out_never_replaces_a_file"],
+      "expect": ["FAILED tests/test_suggest.py::test_out_never_replaces_a_file"]
+    },
+    {
+      "name": "a spec is lost for want of its folder",
+      "file": "src/seeitfail/cli.py",
+      "old": "    out.parent.mkdir(parents=True, exist_ok=True)\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_caught_edits_are_written_as_a_spec_and_the_missed_ones_never"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_caught_edits_are_written_as_a_spec_and_the_missed_ones_never"]
+    },
+    {
+      "name": "an empty spec is written when nothing was caught",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if not kept:",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_with_nothing_caught_no_spec_is_written"],
+      "expect": ["FAILED tests/test_suggest.py::test_with_nothing_caught_no_spec_is_written"]
+    },
+    {
+      "name": "a stopped search keeps what it found to itself",
+      "file": "src/seeitfail/cli.py",
+      "old": "            _show_missed(found)  # also when you stop it: each was found",
+      "new": "            pass",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_stopped_search_still_lists_what_it_found"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_stopped_search_still_lists_what_it_found"]
+    },
+    {
+      "name": "a build that still holds a break goes unnoticed",
+      "file": "src/seeitfail/cli.py",
+      "old": "        unrestored = _unrestored(cmd, root / cwd, shown)",
+      "new": "        unrestored = \"\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_command_that_may_hold_a_build_runs_again_on_the_restored_code"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_command_that_may_hold_a_build_runs_again_on_the_restored_code"]
+    },
+    {
+      "name": "the command runs at the top, wherever you typed it",
+      "file": "src/seeitfail/cli.py",
+      "old": "if here.is_relative_to(root) and here != root else \"\"",
+      "new": "if False else \"\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_command_runs_where_you_typed_it"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_command_runs_where_you_typed_it"]
+    },
+    {
+      "name": "copies a killed run left go untold",
+      "file": "src/seeitfail/cli.py",
+      "old": "    _tell_of_copies_left()\n\n    found: list",
+      "new": "    found: list",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_copies_a_killed_run_left_are_told_before_it_starts"],
+      "expect": ["FAILED tests/test_suggest.py::test_copies_a_killed_run_left_are_told_before_it_starts"]
+    },
+    {
+      "name": "a time that every edit exceeds passes for a guess",
+      "file": "src/seeitfail/cli.py",
+      "old": "        roughly = \"at least\" if runners.builds(cmd) else \"about\"",
+      "new": "        roughly = \"about\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_time_is_a_lower_bound_where_every_edit_is_built_first"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_time_is_a_lower_bound_where_every_edit_is_built_first"]
+    },
+    {
+      "name": "what the limit left out goes unsaid",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if left:\n        print(f\"{_count(left, 'more edit')} not tried",
+      "new": "    if False:\n        print(f\"{_count(left, 'more edit')} not tried",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_limit_takes_the_most_telling_edits_and_says_what_it_left"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_limit_takes_the_most_telling_edits_and_says_what_it_left"]
+    },
+    {
+      "name": "a link's file is broken, wherever it is",
+      "file": "src/seeitfail/suggest.py",
+      "old": "    if (root / change.path).is_symlink():",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_link_is_left_alone"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_link_is_left_alone"]
+    },
+    {
+      "name": "a command line for a shell is run as one program",
+      "file": "src/seeitfail/cli.py",
+      "old": "    if re.match(r\"\\w+=\", words[0]) or not _SHELL.isdisjoint(words):",
+      "new": "    if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_command_that_needs_a_shell_is_refused_and_says_so"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_command_that_needs_a_shell_is_refused_and_says_so"]
+    },
+    {
+      "name": "a first run that hangs looks like nothing",
+      "file": "src/seeitfail/cli.py",
+      "old": "        say(f\"{shown} runs once on the untouched code first\")\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_first_run_that_takes_long_is_told_before_it_starts"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_first_run_that_takes_long_is_told_before_it_starts"]
+    },
+    {
+      "name": "a file that cannot be written ends the whole run",
+      "file": "src/seeitfail/run.py",
+      "old": "    except OSError as exc:\n        if written:\n            raise",
+      "new": "    except OSError as exc:\n        if True:\n            raise",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_file_that_cannot_be_written_proves_nothing"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_file_that_cannot_be_written_proves_nothing"]
+    },
+    {
+      "name": "the command loses its quotes where it is shown",
+      "file": "src/seeitfail/cli.py",
+      "old": "    shown = f\"`{args.cmd.strip()}`\"",
+      "new": "    shown = f\"`{chr(32).join(cmd)}`\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_command_is_shown_as_you_typed_it"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_command_is_shown_as_you_typed_it"]
+    },
+    {
+      "name": "a commit whose lines have all changed since is not said to be",
+      "file": "src/seeitfail/suggest.py",
+      "old": "                skipped.append(f\"{change.path}: every line it wrote there has changed since\")\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_a_commit_whose_lines_have_all_changed_since_is_said_to_be"],
+      "expect": ["FAILED tests/test_suggest.py::test_a_commit_whose_lines_have_all_changed_since_is_said_to_be"]
+    },
+    {
+      "name": "the tests in a Rust file are broken like its code",
+      "file": "src/seeitfail/suggest.py",
+      "old": "            lines -= tests\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_suggest.py::test_the_tests_in_a_rust_file_are_never_broken"],
+      "expect": ["FAILED tests/test_suggest.py::test_the_tests_in_a_rust_file_are_never_broken"]
+    }
+  ]
+}

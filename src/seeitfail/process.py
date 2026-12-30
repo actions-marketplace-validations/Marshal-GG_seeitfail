@@ -46,10 +46,23 @@ class Outcome:
     problem: str = ""
 
     @property
+    def signal(self) -> str:
+        """The signal that ended the command, such as SIGKILL; empty when it ended by itself."""
+        if self.code is None or self.code >= 0 or os.name == "nt":
+            return ""
+        with contextlib.suppress(ValueError):
+            return signal.Signals(-self.code).name
+        return f"signal {-self.code}"
+
+    @property
     def summary(self) -> str:
         """The problem, or else the last line of output: enough to say why it failed."""
         if self.problem:
             return self.problem
+        if self.signal:
+            return f"killed by {self.signal}" + (
+                ", as when memory runs out" if self.signal == "SIGKILL" else ""
+            )
         lines = [line.strip() for line in self.output.splitlines() if line.strip()]
         return lines[-1][:100] if lines else f"exit code {self.code}"
 

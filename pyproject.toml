@@ -70,3 +70,10 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 [tool.ruff.lint.isort]
 known-first-party = ["seeitfail"]
 known-local-folder = ["support", "test_docs"]
+
+[tool.atlasx]
+# A page says at its top which code it describes, and a commit that changes one without the other is refused.
+pages = true
+# What was wrong before a change is left for another day; a plain `atlasx check` lists it.
+new-only = true
+pages-exclude = ["examples/*"]

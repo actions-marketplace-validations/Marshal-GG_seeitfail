@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import pathlib
+import subprocess
 import sys
 
 from seeitfail.spec import Mutation
@@ -56,3 +57,41 @@ def write_spec(path: pathlib.Path, *mutations: Mutation | dict, **fields: object
 def python(code: str) -> tuple[str, ...]:
     """A command that runs [code] with this Python."""
     return (sys.executable, "-c", code)
+
+
+def git(root: pathlib.Path, *args: str) -> str:
+    """Run git in [root], without this machine's name, line breaks or signature."""
+    done = subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Example",
+            "-c",
+            "user.email=example@example.com",
+            "-c",
+            "core.autocrlf=false",
+            "-c",
+            "commit.gpgsign=false",
+            *args,
+        ],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+    return done.stdout.decode()
+
+
+def commit(root: pathlib.Path, files: dict[str, str | bytes | None], message: str) -> None:
+    """Commit [files] in [root], each with its content, or None to delete it."""
+    for name, text in files.items():
+        path = root / name
+        if text is None:
+            path.unlink()
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(text, bytes):
+            path.write_bytes(text)
+        else:
+            path.write_text(text, encoding="utf-8", newline="")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", message)

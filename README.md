@@ -92,7 +92,7 @@ in JSON.
 | You choose exactly what breaks | | ✗ | ✓ |
 | Names the test that must fail, and why | | ✗ | ✓ |
 | One tool for every language | ✗ | ✗ | ✓ |
-| Finds weak tests you did not know about | ✗ | ✓ | ✗ |
+| Finds weak tests you did not know about | ✗ | ✓ | In the code you change |
 
 Mutation testing tools generate hundreds of changes and give your suite a score. seeitfail does a
 narrower job: it proves the guards you care about are tested, and keeps that proof. The two work
@@ -120,6 +120,9 @@ seeitfail run [SPEC...]     # break the code, run the tests, put the code back
 seeitfail check [SPEC...]   # check that every spec still matches the code; runs nothing
 seeitfail list [SPEC...]    # list the mutations
 seeitfail find FILE         # list the mutations that depend on a file
+seeitfail suggest --cmd CMD # break the lines you changed, and list what no test notices
+seeitfail from-commit SHA   # write the spec that keeps a bug fix guarded, from its commit
+seeitfail restore           # put back the files a run that was killed left changed
 ```
 
 Without a SPEC, seeitfail reads every spec (`.txt` or `.json`) in the `seeitfail` folder at the
@@ -129,7 +132,7 @@ change to the code has left a spec behind.
 ## In CI
 
 ```yaml
-- uses: Marshal-GG/seeitfail@v2026.12.6
+- uses: Marshal-GG/seeitfail@v2026.12.7
   with:
     command: check
 ```

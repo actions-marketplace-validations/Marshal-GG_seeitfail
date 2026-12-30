@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from seeitfail import cli, run
+from seeitfail import cli, process, run
 
 from support import GUARD, guarded, mutation, python, write_spec
 
@@ -391,6 +391,18 @@ def test_a_report_survives_output_its_console_cannot_show(tmp_path):
     out = proc.stdout.decode("cp1252", errors="replace")
     assert proc.returncode == 0, proc.stderr.decode("cp1252", errors="replace")
     assert "1 of 1 caught" in out
+
+
+def test_what_fails_after_the_file_was_changed_is_not_called_unchangeable(tmp_path, monkeypatch):
+    root = guarded(tmp_path)
+
+    def full(*args: object, **kept: object) -> process.Outcome:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(process, "run", full)
+    with pytest.raises(OSError, match="No space left"):
+        run.against(mutation(), root)
+    assert (root / "guard.txt").read_text() == GUARD
 
 
 @pytest.mark.skipif(os.name == "nt", reason="SIGTERM is how Linux and macOS end a job")

@@ -10,15 +10,18 @@ its mutation expects.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import glob
+import json
 import os
 import pathlib
 import re
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Sequence
 
+from seeitfail import process, rust
 from seeitfail.spec import Mutation, split_command
 
 FLUTTER = "flutter test"
@@ -55,16 +58,26 @@ _PHPUNIT_FAILURE = re.compile(
     r'(?: with data set (?:#\d+|".*")(?: \(.*\))?|(?:#\d+|@.+) with data \(.*\))?\s*$'
 )
 
+# The lines dart test and node --test print for a test file that stopped
+# before its tests ran, and the heading node gives its failures: no tests.
+_DART_LOADING = re.compile(r": loading .+\.dart \[E\]")
+_NODE_NO_TEST = re.compile(
+    r"\s*(?:✖ failing tests:|(?:not ok \d+ - |✖ )\S+\.[cm]?[jt]sx?(?: \([\d.]+ms\))?)\s*$"
+)
+
 # A line that reports a failing test, for each runner.
 _FAILURE_LINE: dict[str, Callable[[str], bool]] = {
-    FLUTTER: lambda line: "[E]" in line,
-    DART: lambda line: "[E]" in line,
-    PYTEST: lambda line: line.startswith(("FAILED ", "ERROR ")),
+    FLUTTER: lambda line: "[E]" in line and not _DART_LOADING.search(line),
+    DART: lambda line: "[E]" in line and not _DART_LOADING.search(line),
+    # A subtest's line begins SUBFAILED, or SUBFAIL, with what sets it apart after it.
+    PYTEST: lambda line: re.match(r"(?:FAILED|ERROR|SUBFAIL(?:ED)?\b.*?) \S", line) is not None,
     UNITTEST: lambda line: (
         line.startswith(("FAIL: ", "ERROR: ")) and "(unittest.loader._FailedTest" not in line
     ),
     GO: lambda line: line.lstrip().startswith("--- FAIL:"),
-    NODE: lambda line: line.lstrip().startswith(("not ok ", "✖ ")),
+    NODE: lambda line: (
+        line.lstrip().startswith(("not ok ", "✖ ")) and not _NODE_NO_TEST.match(line)
+    ),
     JEST: lambda line: line.lstrip().startswith("● ") and "Test suite failed to run" not in line,
     VITEST: lambda line: line.lstrip().startswith("FAIL ") and " > " in line,
     CARGO: lambda line: line.lstrip().startswith("test ") and line.rstrip().endswith(" ... FAILED"),
@@ -79,13 +92,20 @@ _FAILURE_LINE: dict[str, Callable[[str], bool]] = {
 
 # What a runner prints when the code did not compile, so that no test ran.
 _COMPILE_ERROR = {
+    FLUTTER: re.compile(r'^\s*Failed to load "', re.M),
+    DART: re.compile(r'^\s*Failed to load "', re.M),
+    # Node names its version last when a test file ends before its tests can run.
+    NODE: re.compile(r"^(?:# )?Node\.js v\d", re.M),
     GRADLE: re.compile(r"> Task \S*:compile\S* FAILED|Execution failed for task '\S*:compile\S*'"),
     GO: re.compile(r"\[(?:build|setup) failed\]"),
-    PYTEST: re.compile(r"ERROR collecting "),
+    PYTEST: re.compile(r"ERROR collecting |^ImportError while loading conftest", re.M),
     UNITTEST: re.compile(r"^ImportError: Failed to import test module:", re.MULTILINE),
     JEST: re.compile(r"Test suite failed to run"),
+    # Under the name of a file, that is: a failing test can print a SyntaxError of its own.
     VITEST: re.compile(
-        r"Transform failed with|Failed to parse source|\bSyntaxError:|Parse failure"
+        r"^\s*FAIL\s[^\n]*\[ [^\n]* \]\s*\n[^\n]*"
+        r"(?:Transform failed with|Failed to parse source|\bSyntaxError:|Parse failure)",
+        re.M,
     ),
     CARGO: re.compile(r"error: could not compile"),
     RSPEC: re.compile(r"An error occurred while loading"),
@@ -105,6 +125,11 @@ _NOTHING_KEPT = frozenset({PYTEST, GO, NODE, JEST, VITEST})
 # Launchers that start a package's own program, never one of its scripts.
 _LAUNCHERS = frozenset({"npx", "pnpx", "bunx"})
 _PYTHON = re.compile(r"(?:python|pypy)[\d.]*|py")
+
+
+def builds(cmd: str | Sequence[str]) -> bool:
+    """Whether [cmd] builds the code before it tests it, so a run after an edit takes longer."""
+    return kind(cmd) in (GO, CARGO, DART, FLUTTER, GRADLE, MAVEN, DOTNET, SWIFT)
 
 
 def restore_run_needed(cmd: str | Sequence[str]) -> bool:
@@ -197,8 +222,54 @@ def failing_tests(runner: str, output: str) -> list[str]:
     For a command this module does not know, any line that any known runner
     would print for a failure.
     """
+    if runner == GO:
+        output = _go_text(output)
     checks = [_FAILURE_LINE[runner]] if runner in _FAILURE_LINE else list(_FAILURE_LINE.values())
     return [line.strip() for line in output.splitlines() if any(check(line) for check in checks)]
+
+
+def _go_text(output: str) -> str:
+    """What go test printed, taken out of the events that ``-json`` wraps each line in."""
+    lines = []
+    for line in output.splitlines():
+        if line.startswith("{"):
+            with contextlib.suppress(ValueError):
+                line = json.loads(line).get("Output", "").rstrip("\n")
+        lines.append(line)
+    return "\n".join(lines)
+
+
+# How go test ends a package some test of which ran and passed; with -json it
+# leaves out that none ran, and names each test that did instead.
+_GO_PASSED = re.compile(r"^ok\s(?!.*\[no tests to run\])", re.M)
+_GO_STARTED = re.compile(r"^=== RUN ", re.M)
+
+
+def go_ran_a_test(output: str) -> bool:
+    """Whether a go test run that passed, and printed [output], ran any test."""
+    text = _go_text(output)
+    return (_GO_PASSED if text == "\n".join(output.splitlines()) else _GO_STARTED).search(
+        text
+    ) is not None
+
+
+_CARGO_PASSED = re.compile(r"^test result: ok\. [1-9]\d* passed", re.M)
+
+
+def ran_a_test(cmd: str | Sequence[str], output: str) -> bool:
+    """Whether [cmd], which passed and printed [output], ran any test, where that can be told.
+
+    go test and cargo test pass when they find none; the others say so by failing.
+    """
+    runner = kind(cmd)
+    if runner == GO:
+        return go_ran_a_test(output)
+    return runner != CARGO or _CARGO_PASSED.search(output) is not None
+
+
+def printed_by(line: str) -> str:
+    """The runner that reports a failing test the way [line] does; an empty string for none."""
+    return next((runner for runner, check in _FAILURE_LINE.items() if check(line)), "")
 
 
 def junit_failures(pattern: str, base: pathlib.Path, since: float) -> list[str] | None:
@@ -234,6 +305,83 @@ def compile_error(runner: str, output: str) -> bool:
     return bool(pattern and pattern.search(output))
 
 
+def any_compile_error(output: str) -> bool:
+    """Whether [output] holds any known runner's compile error, for a command not recognised."""
+    return any(pattern.search(output) for pattern in _COMPILE_ERROR.values())
+
+
+# The first thing a run that ended before its tests has to say, for most programs.
+# node --test puts a "#" before what a test file printed, and says "test failed" of the file.
+_ERROR_LINE = re.compile(
+    r"^\s*(?:E\s+|# )?((?!error: 'test failed')"
+    r"(?:[\w.]*(?:Error|Exception)|error|fatal|panic)\b.*\S)",
+    re.M,
+)
+_NODE_FILE = re.compile(r"^(?:not ok \d+ - |✖ )(\S+\.[cm]?[jt]sx?)\b", re.M)
+_MOST_SAID = 160
+
+
+def why(cmd: str | Sequence[str], outcome: process.Outcome) -> str:
+    """What a failed run says about itself, on one line.
+
+    The tests that failed; without one, its first error; or else its last
+    line, which for Jest, Vitest and node --test says nothing of a failure.
+    """
+    if outcome.problem:
+        return outcome.problem
+    lines = failing_tests(kind(cmd), outcome.output)
+    if lines:
+        return named(lines)
+    if outcome.signal:
+        return outcome.summary
+    error = _ERROR_LINE.search(outcome.output)
+    stopped = _NODE_FILE.search(outcome.output)
+    if error:
+        return error[1][:_MOST_SAID]
+    return f"{stopped[1]} ended before its tests did" if stopped else outcome.summary
+
+
+def named(lines: Sequence[str]) -> str:
+    """The first failing test on [lines], from ``failing_tests``, and how many more there are."""
+    marks = re.compile(r"^(?:(?:not ok|✖) (?:\d+ - )?|● |FAIL\s+)")
+    tests = list(dict.fromkeys(marks.sub("", without_durations(line)).strip() for line in lines))
+    more = f" and {len(tests) - 1} more" if len(tests) > 1 else ""
+    return tests[0][:_MOST_SAID] + more
+
+
+# The error a failing test shows, by its name; or in the TAP that node prints, without one.
+_SHOWN_ERROR = re.compile(
+    r"^\s*(?:E\s+)?(?:(?:\w+\.)*\w*(?:Error|Exception)(?: \[\w+\])?: (?P<said>.*)"
+    r"|error: (?:'(?P<tap>.*)'|(?P<more>[|>]).*))$",
+    re.M,
+)
+_NO_SUCH_NAME = re.compile(
+    r"name '(\w+)' is not defined|([\w$]+) is not defined$|has no attribute '(\w+)'"
+    r"|cannot import name '(\w+)'|(?:^|\.)([\w$]+) is not a function"
+)
+
+
+def missing_names(runner: str, output: str) -> frozenset[str]:
+    """The names that the failing tests in [output] say are not there, when they say nothing else.
+
+    Empty as soon as one of them fails for another reason, such as a wrong value.
+    """
+    said = [
+        match["said"] or match["tap"] or ""
+        for match in _SHOWN_ERROR.finditer(output)
+        if not re.match(r"\d+ subtests? failed$", match["tap"] or "")
+    ]
+    names = [_NO_SUCH_NAME.search(text) for text in said]
+    tests = 0
+    if runner not in (VITEST, NODE):
+        # Vitest shows an error once for every test it failed, and node every error; the
+        # others show some failures, such as a plain assert, with no error's name.
+        tests = len(set(failing_tests(runner, output)))
+    if not all(names) or len(names) < tests:
+        return frozenset()
+    return frozenset(name for match in names if match for name in match.groups() if name)
+
+
 def missing_expectations(expect: Sequence[str], output: str) -> list[str]:
     """The expected texts that [output] does not show.
 
@@ -260,9 +408,14 @@ def missing_expectations(expect: Sequence[str], output: str) -> list[str]:
 
 
 _TIMED_EXPECT = re.compile(
-    r"\(\d+(?:\.\d+)?s\)|\[(?:<\s*)?\d+(?:\.\d+)? ms\]"
+    r"\(\d+(?:\.\d+)?m?s\)|\[(?:<\s*)?\d+(?:\.\d+)? ms\]"
     r"|\(\d+(?:\.\d+)? seconds\)\.|after \d+(?:\.\d+)? seconds\."
 )
+
+
+def without_durations(text: str) -> str:
+    """[text] with the test durations a runner prints taken out."""
+    return _TIMED_EXPECT.sub("", text)
 
 
 def timed_expects(mutation: Mutation) -> list[str]:
@@ -473,19 +626,14 @@ def _junit_names(
 
 
 _CARGO_FAILED_TEST = re.compile(r"^test (?P<path>\S+) \.\.\. FAILED$")
-_RUST_TEST = re.compile(
-    r"^\s*#\[\s*test\s*\]\s*(?:#\[[^\]]*\]\s*)*"
-    r"(?:pub(?:\([^)]*\))?\s+)?fn\s+(?P<name>\w+)\b",
-    re.M,
-)
 
 
 def cargo_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
-    """Each failed test a ``cargo test`` mutation expects that no ``#[test]`` names."""
+    """Each failed test a ``cargo test`` mutation expects that no test of the crate is named."""
     if kind(mutation.cmd) != CARGO:
         return []
     expected = [
-        match["path"].rsplit("::", 1)[-1]
+        match["path"].split("::")
         for text in mutation.expect
         if (match := _CARGO_FAILED_TEST.fullmatch(text.strip()))
     ]
@@ -515,7 +663,10 @@ def cargo_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
         for path in folder.rglob("*.rs")
         for name in _rust_test_names(path)
     }
-    return [f'no test is named "{name}"' for name in expected if name not in declared]
+    if "" in declared:
+        return []  # A macro of the crate's own makes up the names of its tests.
+    # A test that runs once for each of its cases prints their names after its own.
+    return [f'no test is named "{path[-1]}"' for path in expected if declared.isdisjoint(path[-2:])]
 
 
 def _rust_test_names(path: pathlib.Path) -> frozenset[str]:
@@ -525,7 +676,7 @@ def _rust_test_names(path: pathlib.Path) -> frozenset[str]:
 
 @functools.cache
 def _read_rust_test_names(path: pathlib.Path, _mtime: int, _size: int) -> frozenset[str]:
-    return frozenset(_RUST_TEST.findall(path.read_text(encoding="utf-8", errors="replace")))
+    return rust.names(path.read_text(encoding="utf-8", errors="replace"))
 
 
 def pytest_stale_names(mutation: Mutation, root: pathlib.Path) -> list[str]:
@@ -1224,7 +1375,8 @@ def _read_js_test_names(
 _GO_TEST = re.compile(r"^func (Test\w*)\(", re.M)
 
 _PYTEST_ID = re.compile(
-    r"^(?:FAILED|ERROR) (?P<file>(?:[A-Za-z]:)?[^:]*?\.py)(?=::|\s|$)(?P<rest>(?:::[^\s\[]+)*)"
+    r"^(?:FAILED|ERROR|SUBFAIL(?:ED)?\b.*?) "
+    r"(?P<file>(?:[A-Za-z]:)?[^:]*?\.py)(?=::|\s|$)(?P<rest>(?:::[^\s\[]+)*)"
 )
 _PYTEST_DEFINITION = (
     r"^[ \t]*(?:(?:async[ \t]+)?def[ \t]+{name}\b"
@@ -1236,6 +1388,7 @@ _PYTEST_DEFINITION = (
 # argument of test(, testWidgets(, blocTest<...>( or testGoldens(, with
 # adjacent literals joined.
 _DART_LITERAL = r"""(?:r?'(?:[^'\\\n]|\\.)*'|r?"(?:[^"\\\n]|\\.)*")"""
+_DART_TITLE = re.compile(rf"\s*{_DART_LITERAL}(?:\s*{_DART_LITERAL})*")
 _DART_TEST = re.compile(
     r"(?<![\w$.])(?:test|testWidgets|blocTest|testGoldens)\s*(?:<[^()]*?>)?\s*\(\s*"
     rf"({_DART_LITERAL}(?:\s*{_DART_LITERAL})*)?"
@@ -1298,19 +1451,31 @@ def _read_dart_test_names(path: pathlib.Path, _mtime: int, _size: int) -> frozen
             source += "\n" + part_path.read_text(encoding="utf-8", errors="replace")
     names: set[str] = set()
     for match in _DART_TEST.finditer(source):
-        if match.group(1) is None:
+        name = dart_title(match.group(1) or "")
+        if name is None:
             return None
-        name = ""
-        for piece in re.findall(_DART_LITERAL, match.group(1)):
-            if piece.startswith("r"):
-                name += piece[2:-1]
-                continue
-            body = piece[1:-1]
-            if re.search(r"(?<!\\)\$", body):
-                return None
-            name += re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), body)
         names.add(name)
     return frozenset(names)
+
+
+def dart_title(source: str) -> str | None:
+    """The text of the Dart string literals [source] starts with, one after another.
+
+    None when there are none, or when one takes in a value.
+    """
+    found = _DART_TITLE.match(source)
+    if not found:
+        return None
+    name = ""
+    for piece in re.findall(_DART_LITERAL, found[0]):
+        if piece.startswith("r"):
+            name += piece[2:-1]
+            continue
+        body = piece[1:-1]
+        if re.search(r"(?<!\\)\$", body):
+            return None
+        name += re.sub(r"\\(.)", lambda m: "\n" if m.group(1) == "n" else m.group(1), body)
+    return name
 
 
 def _program(word: str) -> str:

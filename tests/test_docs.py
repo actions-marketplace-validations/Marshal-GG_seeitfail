@@ -5,13 +5,14 @@ from __future__ import annotations
 import pathlib
 import re
 
-from seeitfail import runners
+from seeitfail import breaks, runners
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 GUIDE = ROOT / "docs" / "01_guide" / "03_test_runners.md"
 CI_GUIDE = ROOT / "docs" / "01_guide" / "04_continuous_integration.md"
 CHANGELOG = ROOT / "CHANGELOG.md"
+SUGGEST_GUIDE = ROOT / "docs" / "01_guide" / "09_weak_tests_in_a_change.md"
 
 # What each runner is called in the README and in the guide's headings.
 NAMES = {
@@ -30,6 +31,25 @@ NAMES = {
     runners.DOTNET: "dotnet test",
     runners.SWIFT: "swift test",
     runners.PHPUNIT: "PHPUnit",
+}
+
+
+# What the guide calls the language of each kind of file that suggest reads.
+LANGUAGES = {
+    "Python": ".py .pyw",
+    "JavaScript": ".js .mjs .cjs .jsx",
+    "TypeScript": ".ts .mts .cts .tsx",
+    "Go": ".go",
+    "Rust": ".rs",
+    "Java": ".java",
+    "Kotlin": ".kt .kts",
+    "C#": ".cs",
+    "Swift": ".swift",
+    "Dart": ".dart",
+    "Ruby": ".rb",
+    "PHP": ".php",
+    "C": ".c .h",
+    "C++": ".cc .cpp .cxx .hh .hpp",
 }
 
 
@@ -80,3 +100,13 @@ def test_the_action_is_pinned_to_the_latest_release():
         assert pins, f"{path.name} pins no version"
         stale = sorted(set(pins) - {latest})
         assert not stale, f"{path.name} pins {stale}, not the latest release {latest}"
+
+
+def test_the_guide_names_every_language_suggest_reads():
+    suffixes = {suffix for group in LANGUAGES.values() for suffix in group.split()}
+    assert suffixes == set(breaks._LANGUAGES)
+    text = " ".join(SUGGEST_GUIDE.read_text(encoding="utf-8").split())
+    names = list(LANGUAGES)
+    assert f"It reads {', '.join(names[:-1])} and {names[-1]}." in text
+    changelog = " ".join(CHANGELOG.read_text(encoding="utf-8").split())
+    assert f"in {len(names)} languages" in changelog

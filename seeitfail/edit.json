@@ -90,6 +90,54 @@
       "expect": [
         "FAILED tests/test_edit.py::test_a_file_already_back_as_it_was_is_left_alone"
       ]
+    },
+    {
+      "name": "a second Ctrl+C stops the file being put back",
+      "file": "src/seeitfail/edit.py",
+      "old": "        if self.waiting:\n            self._came = (number, frame)\n            return",
+      "new": "        if False:\n            return",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"],
+      "expect": ["FAILED tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"]
+    },
+    {
+      "name": "an interrupt that came at the worst moment is forgotten",
+      "file": "src/seeitfail/edit.py",
+      "old": "        if self._came and kind is None:",
+      "new": "        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"],
+      "expect": ["FAILED tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"]
+    },
+    {
+      "name": "an interrupt that came while the file was changed is forgotten",
+      "file": "src/seeitfail/edit.py",
+      "old": "        self.waiting = False\n        if self._came:",
+      "new": "        self.waiting = False\n        if False:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"],
+      "expect": ["FAILED tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"]
+    },
+    {
+      "name": "every Ctrl+C stops the clearing up again",
+      "file": "src/seeitfail/edit.py",
+      "old": "            return\n        self.waiting = True\n        self._before",
+      "new": "            return\n        self._before",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_edit.py::test_only_the_first_interrupt_ends_the_run"],
+      "expect": ["FAILED tests/test_edit.py::test_only_the_first_interrupt_ends_the_run"]
+    },
+    {
+      "name": "Ctrl+C is never given back",
+      "file": "src/seeitfail/edit.py",
+      "old": "            signal.signal(number, before)\n        if",
+      "new": "            pass\n        if",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"],
+      "expect": ["FAILED tests/test_edit.py::test_an_interrupt_waits_while_the_file_is_changed_or_put_back"]
+    },
+    {
+      "name": "signals are set outside the main thread",
+      "file": "src/seeitfail/edit.py",
+      "old": "        if threading.current_thread() is threading.main_thread():",
+      "new": "        if True:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_edit.py::test_a_file_is_changed_outside_the_main_thread_too"],
+      "expect": ["FAILED tests/test_edit.py::test_a_file_is_changed_outside_the_main_thread_too"]
     }
   ]
 }

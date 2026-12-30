@@ -1,0 +1,109 @@
+{
+  "about": "Reading Rust: the tests in a file of code, and what has cargo test run them.",
+  "mutations": [
+    {
+      "name": "a test with an attribute of its framework's is none",
+      "file": "src/seeitfail/rust.py",
+      "old": "(?:\\w+::)*(?:\\w*test\\w*|quickcheck)\\b(?!\\s*::)",
+      "new": "test\\b(?!\\s*::)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_every_attribute_that_makes_a_test_is_known"],
+      "expect": ["FAILED tests/test_rust.py::test_every_attribute_that_makes_a_test_is_known"]
+    },
+    {
+      "name": "a Rust test loses the modules around it",
+      "file": "src/seeitfail/rust.py",
+      "old": "if start < at < end)",
+      "new": "if False)",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_test_is_named_by_the_modules_around_it"],
+      "expect": ["FAILED tests/test_rust.py::test_a_test_is_named_by_the_modules_around_it"]
+    },
+    {
+      "name": "any attribute makes a Rust function a test",
+      "file": "src/seeitfail/rust.py",
+      "old": "if function and any(_TEST_ATTRIBUTE.match(item) for item in attributes):",
+      "new": "if function:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_function_that_is_no_test_is_none"],
+      "expect": ["FAILED tests/test_rust.py::test_a_function_that_is_no_test_is_none"]
+    },
+    {
+      "name": "a quickcheck property is no test",
+      "file": "src/seeitfail/rust.py",
+      "old": "            found.setdefault(\n                inside.start(1), (inside.start(), end, path(inside.start(), inside[1]))\n            )\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_property_in_quickcheck_is_a_test"],
+      "expect": ["FAILED tests/test_rust.py::test_a_property_in_quickcheck_is_a_test"]
+    },
+    {
+      "name": "a brace in a Rust string ends a test",
+      "file": "src/seeitfail/rust.py",
+      "old": "    code = breaks.blanked(\"a.rs\", text)",
+      "new": "    code = text",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_brace_in_a_string_ends_no_test"],
+      "expect": ["FAILED tests/test_rust.py::test_a_brace_in_a_string_ends_no_test"]
+    },
+    {
+      "name": "what cfg(test) marks is code",
+      "file": "src/seeitfail/rust.py",
+      "old": "        elif any(_ONLY_FOR_TESTS.match(item) for item in attributes):\n            spans.append((start, _item_end(code, at)))\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_what_is_only_for_tests_is_told_from_the_code"],
+      "expect": ["FAILED tests/test_rust.py::test_what_is_only_for_tests_is_told_from_the_code"]
+    },
+    {
+      "name": "what is built without the tests too is theirs alone",
+      "file": "src/seeitfail/rust.py",
+      "old": "cfg\\s*\\(\\s*(?:test\\s*\\)|all\\s*\\((?!.*\\b(?:any|not)\\b).*\\btest\\b)",
+      "new": "cfg\\s*\\(.*\\btest\\b",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_only_what_is_built_for_tests_alone_belongs_to_them"],
+      "expect": ["FAILED tests/test_rust.py::test_only_what_is_built_for_tests_alone_belongs_to_them"]
+    },
+    {
+      "name": "a change to Rust tests alone is one to the code",
+      "file": "src/seeitfail/rust.py",
+      "old": "code = [line for line in range(j1, j2) if line not in new_tests]",
+      "new": "code = [*range(j1, j2)]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_change_to_the_tests_alone_leaves_nothing_to_undo"],
+      "expect": ["FAILED tests/test_rust.py::test_a_change_to_the_tests_alone_leaves_nothing_to_undo"]
+    },
+    {
+      "name": "old Rust tests come back with the code beside them",
+      "file": "src/seeitfail/rust.py",
+      "old": "for line in range(i1, i2) if line not in old_tests]",
+      "new": "for line in range(i1, i2)]",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_code_that_was_removed_goes_back_beside_the_tests_that_stay"],
+      "expect": ["FAILED tests/test_rust.py::test_code_that_was_removed_goes_back_beside_the_tests_that_stay"]
+    },
+    {
+      "name": "a module of Rust tests is taken for a program of its own",
+      "file": "src/seeitfail/rust.py",
+      "old": "            return [f\"--test={rest[0]}\"], _module(rest[1:])",
+      "new": "            return [f\"--test={rest[-1]}\"], \"\"",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_each_file_is_run_by_what_it_is_part_of"],
+      "expect": ["FAILED tests/test_rust.py::test_each_file_is_run_by_what_it_is_part_of"]
+    },
+    {
+      "name": "a name in Cargo.toml for a test program is not read",
+      "file": "src/seeitfail/rust.py",
+      "old": "    if path in named:\n        return [f\"--test={named[path]}\"], \"\"\n",
+      "new": "",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_program_of_tests_the_manifest_names_is_run_by_that_name"],
+      "expect": ["FAILED tests/test_rust.py::test_a_program_of_tests_the_manifest_names_is_run_by_that_name"]
+    },
+    {
+      "name": "a macro that makes up test names goes unseen",
+      "file": "src/seeitfail/rust.py",
+      "old": "({\"\"} if _NAMED_BY_MACRO.search(text) else set())",
+      "new": "set()",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_a_macro_that_makes_up_names_is_told"],
+      "expect": ["FAILED tests/test_rust.py::test_a_macro_that_makes_up_names_is_told"]
+    },
+    {
+      "name": "new Rust tests are undone with the code beside them",
+      "file": "src/seeitfail/rust.py",
+      "old": "                while end < j2 and end not in new_tests:",
+      "new": "                while end < j2:",
+      "cmd": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rust.py::test_code_and_the_first_tests_added_in_one_place_are_told_apart"],
+      "expect": ["FAILED tests/test_rust.py::test_code_and_the_first_tests_added_in_one_place_are_told_apart"]
+    }
+  ]
+}

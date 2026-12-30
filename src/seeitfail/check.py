@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pathlib
 
-from seeitfail import edit, runners
+from seeitfail import edit, reanchor, runners
 from seeitfail.spec import Mutation
 
 
@@ -37,3 +37,18 @@ def problems(mutation: Mutation, root: pathlib.Path) -> list[str]:
         + runners.node_stale_names(mutation, root)
         + runners.swift_stale_names(mutation, root)
     )
+
+
+def reanchored(mutation: Mutation, root: pathlib.Path) -> reanchor.Offer | str:
+    """Where the "old" text of [mutation] went, when it is no longer in its file.
+
+    An offer, or why there is none: an empty string when the old text is
+    still there, the file cannot be read, or nothing in it comes close.
+    """
+    try:
+        text = (root / mutation.file).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+    if mutation.old.replace("\r\n", "\n") in text.replace("\r\n", "\n"):
+        return ""
+    return reanchor.offer(text, mutation.old, mutation.new)

@@ -1,5 +1,7 @@
 # Test runners
 
+<!-- atlasx: describes src/seeitfail/runners.py src/seeitfail/rust.py -->
+
 seeitfail runs any command, and judges it by its exit code and the `expect`
 texts. For the runners below it knows more: which lines of output name a
 failing test, what a compile error looks like, and how to check, without
@@ -21,8 +23,8 @@ expect: FAILED tests/test_refunds.py::test_refund_needs_approval
 
 - pytest prints `FAILED <file>::<test>` in its summary for each failing test.
   Use that line, without the message after it, as the `expect` text.
-- A file that fails to import (`ERROR collecting`) is reported as a compile
-  error, not a failing test.
+- A file that fails to import (`ERROR collecting`), or a `conftest.py` that
+  does, is reported as a compile error, not a failing test.
 - `check` makes sure the expected file exists, and that it still defines each
   test and class named. A class with base classes may inherit its tests, so
   names after it are not checked.
@@ -62,6 +64,8 @@ expect: a refund needs approval [E]
   reporters print that line only when the test fails.
 - A test's groups are printed before its name. The end of the name is
   enough, such as `needs approval [E]`.
+- A test file that does not load (`Failed to load`), because it does not
+  compile for instance, is reported as a compile error, not a failing test.
 - With colour on (`--color`), dart test puts colour codes between a name and
   its ` [E]`. seeitfail removes colour codes from every command's output
   before it looks for the expected text, so the same spec matches either way.
@@ -97,6 +101,8 @@ expect: a refund needs approval
   then requires both on the same line, which only a failing test prints.
 - `--test-reporter=tap` fixes the format. Without it, Node picks a reporter
   for you, and the marker it prints can differ.
+- A test file that stops before its tests run, on a syntax error for
+  instance, is reported as a compile error, not a failing test.
 - When the command names its test files, `check` reads the expected titles
   from them without running Node. It skips dynamic titles, and commands
   whose test files it cannot tell.
@@ -168,7 +174,8 @@ expect: test tests::refund_needs_approval ... FAILED
 - A crate that does not compile (`error: could not compile`) is reported as a
   compile error, not a failing test.
 - `check` reads the crate's `src/` and `tests/` to verify that each expected
-  failed test still has a function marked `#[test]`.
+  failed test is still there: a function marked `#[test]`, `#[tokio::test]`,
+  `#[rstest]` or the like, or one inside `quickcheck!`.
 
 ## RSpec
 

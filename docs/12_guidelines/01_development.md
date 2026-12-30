@@ -1,5 +1,7 @@
 # Development
 
+<!-- atlasx: describes src/ scripts/ -->
+
 ## Setting up
 
 You need Python 3.11 or newer, and [uv](https://docs.astral.sh/uv/) or pip.
@@ -22,6 +24,19 @@ seeitfail run           # and each is caught (a few minutes)
 ```
 
 CI runs all of them on Linux, Windows and macOS.
+
+### A page and its code
+
+A page says at its top, in a comment that does not show, which code it describes. When you change the
+code, change its page in the same commit; [atlasx](https://github.com/Marshal-GG/atlasx) names it:
+
+```sh
+atlasx pages src/seeitfail/spec.py   # the page that describes a file
+atlasx check --staged                # code that is staged without its page
+```
+
+A change that leaves nothing to say gives the reason in the commit's message:
+`Docs: none, only the formatting changed`.
 
 ## seeitfail checks itself
 
@@ -80,3 +95,14 @@ Everything seeitfail knows about runners is in `src/seeitfail/runners.py`:
    `docs/01_guide/03_test_runners.md`.
 
 One runner per pull request keeps the review short.
+
+## Adding a language to suggest
+
+Everything `seeitfail suggest` knows about a language is in
+`src/seeitfail/breaks.py`:
+
+1. Say how the language writes comments and strings, conditions and exits, in a
+   `_Language`, and add its file names to `_LANGUAGES`.
+2. Add its lines to the tables in `tests/test_breaks.py`: a condition, a string
+   that looks like code, and whatever only looks like a comparison.
+3. Add it to the list in `docs/01_guide/09_weak_tests_in_a_change.md`.

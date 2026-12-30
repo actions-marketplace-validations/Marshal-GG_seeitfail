@@ -18,6 +18,24 @@
       "expect": [
         "FAILED tests/test_check.py::test_check_reports_expect_durations_without_running"
       ]
+    },
+    {
+      "name": "a duration in milliseconds is not reported",
+      "file": "src/seeitfail/runners.py",
+      "old": "r\"\\(\\d+(?:\\.\\d+)?m?s\\)",
+      "new": "r\"\\(\\d+(?:\\.\\d+)?s\\)",
+      "cmd": [
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "tests/test_check.py::test_timed_expects_only_reports_duration_shapes"
+      ],
+      "expect": [
+        "FAILED tests/test_check.py::test_timed_expects_only_reports_duration_shapes"
+      ]
     }
   ]
 }
